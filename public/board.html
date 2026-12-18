@@ -1,0 +1,483 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GitHub Organizer - Board</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="/js/tailwind-config.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+    <link rel="stylesheet" href="/css/theme.css">
+</head>
+<body class="bg-gray-100 dark:bg-gray-900 text-gray-800 dark:text-gray-100 font-sans min-h-screen flex flex-col transition-colors duration-200">
+    <nav class="app-nav">
+        <div class="container mx-auto px-4 max-w-5xl app-nav-top">
+            <div class="app-brand">
+                <span class="app-logo"><i class="fa-solid fa-rocket"></i></span>
+                <span>GitHub Organizer</span>
+            </div>
+            <div class="app-actions">
+                <div id="i18n-switcher" class="app-btn"></div>
+                <button id="theme-toggle" onclick="App.toggleDarkMode()" class="app-btn" data-i18n-title="nav.theme.title" title="Alternar Modo Escuro">
+                    <i id="theme-icon" class="fa-solid fa-moon"></i>
+                </button>
+            </div>
+        </div>
+        <div class="container mx-auto px-4 max-w-5xl">
+            <div class="app-tabs">
+                <a href="/" class="app-tab"><i class="fa-solid fa-list"></i><span data-i18n="nav.list">Lista</span></a>
+                <a href="/board.html" class="app-tab active"><i class="fa-regular fa-lightbulb"></i><span data-i18n="nav.board">Board</span></a>
+            <a href="/status.html" class="app-tab"><i class="fa-solid fa-diagram-project"></i><span data-i18n="nav.project">Projeto</span></a>
+                <a href="/kanban.html" class="app-tab"><i class="fa-solid fa-table-columns"></i><span data-i18n="nav.kanban">Kanban (Prioridades)</span></a>
+                <a href="/milestones.html" class="app-tab"><i class="fa-solid fa-flag"></i><span data-i18n="nav.milestones">Metas</span></a>
+                <a href="/dashboard.html" class="app-tab"><i class="fa-solid fa-gauge-high"></i><span data-i18n="nav.dashboard">Dashboard Gestor</span></a>
+                <a href="/analytics.html" class="app-tab"><i class="fa-solid fa-chart-line"></i><span data-i18n="nav.analytics">Gráficos & Métricas</span></a>
+            </div>
+        </div>
+    </nav>
+
+    <main class="container mx-auto px-4 max-w-5xl py-6 flex-1">
+        <div class="grid gap-6 lg:grid-cols-[minmax(0,1fr)_260px] items-start">
+
+            <!-- Coluna principal: lista de posts -->
+            <section class="min-w-0">
+                <div class="flex flex-wrap items-center justify-between gap-3 mb-3">
+                    <div id="sort-tabs" class="inline-flex items-center p-1 gap-0.5 rounded-lg bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700">
+                        <button type="button" data-sort="new" onclick="setSort('new')" class="sort-tab active"><i class="fa-regular fa-calendar"></i><span data-i18n="board.sort.new">Novos</span></button>
+                        <button type="button" data-sort="old" onclick="setSort('old')" class="sort-tab" data-i18n-title="board.sort.old.title" title="Issues abertas há mais de 3 meses"><i class="fa-solid fa-clock-rotate-left"></i><span data-i18n="board.sort.old">Antigas >3 meses</span></button>
+                        <button type="button" data-sort="top" onclick="setSort('top')" class="sort-tab" data-i18n-title="board.sort.top.title" title="Prioridades altas (P0/P1) ou bugs"><i class="fa-solid fa-arrow-trend-up"></i><span data-i18n="board.sort.top">Top</span></button>
+                    </div>
+
+                    <div class="flex items-center gap-2">
+                        <div class="relative">
+                            <i class="fa-solid fa-magnifying-glass absolute left-3 top-2.5 text-gray-400 text-[11px]"></i>
+                            <input type="text" id="search" oninput="onSearch(this.value)" data-i18n-ph="board.search.placeholder" placeholder="Buscar..." class="w-48 pl-8 pr-3 py-1.5 text-xs bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg focus:outline-none focus:ring-1 focus:ring-blue-500">
+                        </div>
+                        <div class="relative">
+                            <button type="button" id="filter-btn" onclick="toggleFilter(event)" class="app-btn" style="padding:6px 9px" data-i18n-title="board.filter.title" title="Filtros">
+                                <i class="fa-solid fa-filter"></i>
+                                <span id="filter-dot" class="w-1.5 h-1.5 rounded-full bg-blue-500 hidden"></span>
+                            </button>
+                            <div id="filter-panel" class="hidden absolute right-0 mt-2 w-64 z-20 panel p-3 shadow-xl space-y-3">
+                                <div>
+                                    <label class="block text-[11px] font-semibold uppercase tracking-wider text-gray-500 mb-1" data-i18n="board.filter.priority">Prioridade</label>
+                                    <select id="filter-priority" onchange="onFilterChange()" class="w-full text-xs rounded-md border border-gray-200 dark:border-gray-700 px-2 py-1.5"></select>
+                                </div>
+                                <div>
+                                    <label class="block text-[11px] font-semibold uppercase tracking-wider text-gray-500 mb-1" data-i18n="board.filter.milestone">Meta</label>
+                                    <select id="filter-milestone" onchange="onFilterChange()" class="w-full text-xs rounded-md border border-gray-200 dark:border-gray-700 px-2 py-1.5"></select>
+                                </div>
+                                <button type="button" onclick="clearFilters()" class="text-xs font-semibold text-blue-600 dark:text-blue-400 hover:underline" data-i18n="board.filter.clear">Limpar filtros</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="post-list" class="panel overflow-hidden">
+                    <div class="p-10 text-center text-sm text-gray-500"><i class="fa-solid fa-spinner fa-spin mr-2"></i><span data-i18n="board.loading">Carregando issues...</span></div>
+                </div>
+            </section>
+
+            <!-- Sidebar -->
+            <aside class="space-y-5 lg:sticky lg:top-4">
+                <a id="create-link" href="#" target="_blank" rel="noopener noreferrer" class="btn-primary"><i class="fa-solid fa-plus text-xs"></i><span data-i18n="board.create">Nova issue no GitHub</span></a>
+
+                <div>
+                    <div class="side-title" data-i18n="board.boards">Boards</div>
+                    <div id="boards" class="space-y-0.5"></div>
+                </div>
+
+                <div id="status-section" class="hidden">
+                    <div class="side-title" data-i18n="board.status">Status</div>
+                    <div id="statuses" class="space-y-0.5"></div>
+                </div>
+
+                <div id="meta-warning" class="hidden panel p-3.5 text-xs leading-relaxed">
+                    <div class="flex items-center gap-2 font-semibold mb-1"><i class="fa-solid fa-triangle-exclamation text-amber-500"></i><span data-i18n="board.warn.title">Status do projeto indisponível</span></div>
+                    <p class="text-gray-500 dark:text-gray-400" data-i18n-html="board.warn.text"></p>
+                </div>
+
+                <!-- Resumos de IA -->
+                <div class="panel p-3.5">
+                    <div class="flex items-center gap-2 mb-2">
+                        <i class="fa-solid fa-wand-magic-sparkles text-purple-500 text-xs"></i>
+                        <span class="text-[13px] font-semibold" data-i18n="board.summaries.title">Resumos (IA)</span>
+                    </div>
+                    <button type="button" id="sync-btn" onclick="toggleSyncSummaries()" class="btn-primary">
+                        <i id="sync-icon" class="fa-solid fa-rotate text-xs"></i>
+                        <span id="sync-label" data-i18n="board.summaries.btn">Atualizar resumos</span>
+                    </button>
+                    <div id="sync-progress" class="hidden mt-3">
+                        <div class="h-1.5 w-full rounded-full bg-gray-200 dark:bg-gray-700 overflow-hidden"><div id="sync-bar" class="h-full bg-purple-500 transition-all" style="width:0%"></div></div>
+                    </div>
+                    <p id="sync-status" class="mt-2.5 text-xs text-gray-500 dark:text-gray-400 min-h-[16px]"></p>
+                    <div class="mt-2 pt-2 border-t border-gray-200 dark:border-gray-700 space-y-1 text-xs">
+                        <div class="flex items-center justify-between gap-2"><span class="text-gray-500" data-i18n="board.summaries.last.label">Última geração</span><span id="last-generated" class="font-semibold text-right">—</span></div>
+                        <div class="flex items-center justify-between gap-2"><span class="text-gray-500" data-i18n="board.summaries.coverage.label">Cobertura</span><span id="coverage" class="font-semibold">—</span></div>
+                    </div>
+                </div>
+
+                <div>
+                    <div class="side-title" data-i18n="board.actions">Ações</div>
+                    <button type="button" onclick="App.copyLink(this)" class="side-item justify-start"><i class="fa-solid fa-link text-xs"></i><span data-i18n="board.copylink">Copiar link</span></button>
+                </div>
+            </aside>
+        </div>
+    </main>
+
+    <script>
+        window.PAGE_I18N = {
+            pt: {
+                'nav.list': 'Lista', 'nav.board': 'Board', 'nav.project': 'Projeto', 'nav.kanban': 'Kanban (Prioridades)', 'nav.milestones': 'Metas',
+                'nav.dashboard': 'Dashboard Gestor', 'nav.analytics': 'Gráficos & Métricas', 'nav.theme.title': 'Alternar Modo Escuro',
+                'board.sort.new': 'Novos', 'board.sort.old': 'Antigas >3 meses', 'board.sort.old.title': 'Issues criadas há mais de 3 meses', 'board.sort.top': 'Top', 'board.sort.top.title': 'Prioridades altas (P0/P1) ou bugs',
+                'board.status': 'Status', 'board.deps.blockedBy': 'Bloqueada por', 'board.deps.blocking': 'Bloqueando',
+                'board.warn.title': 'Status do projeto indisponível',
+                'board.warn.text': 'O token do GitHub não tem o escopo <code>read:project</code>. Rode <code>gh auth refresh -s read:project</code> (ou gere um token com esse escopo) e atualize a página. Enquanto isso, o status vem das labels <code>status:*</code>.',
+                'board.search.placeholder': 'Buscar por título, resumo ou #...',
+                'board.filter.title': 'Filtros', 'board.filter.priority': 'Prioridade', 'board.filter.milestone': 'Meta',
+                'board.filter.all': 'Todas', 'board.filter.nomilestone': 'Sem meta', 'board.filter.clear': 'Limpar filtros',
+                'board.create': 'Nova issue no GitHub', 'board.boards': 'Boards', 'board.all': 'Todas as issues', 'board.type.none': 'Sem tipo',
+                'board.actions': 'Ações', 'board.copylink': 'Copiar link',
+                'board.loading': 'Carregando issues...', 'board.empty': 'Nenhuma issue encontrada.', 'board.error': 'Não foi possível carregar as issues.',
+                'board.comments': 'Comentários',
+                'board.summaries.title': 'Resumos (IA)', 'board.summaries.btn': 'Atualizar resumos', 'board.summaries.stop': 'Parar',
+                'board.summaries.last.label': 'Última geração', 'board.summaries.never': 'Nunca gerado',
+                'board.summaries.coverage.label': 'Cobertura', 'board.summaries.coverage': '{done}/{total} issues',
+                'board.summaries.checking': 'Verificando issues pendentes...',
+                'board.summaries.running': 'Gerando {done}/{total}...',
+                'board.summaries.uptodate': 'Tudo em dia: nenhum resumo pendente.',
+                'board.summaries.done': '{count} resumo(s) atualizado(s).',
+                'board.summaries.stopped': 'Interrompido: {count} resumo(s) atualizado(s).',
+                'board.summaries.failed': '{count} falha(s).',
+                'board.summaries.noai': 'IA indisponível ou não configurada: fila interrompida. Verifique "Configuração IA" na Lista ou no Kanban.',
+                'board.summaries.error': 'Erro ao atualizar resumos.',
+                'priority.none': 'Sem prioridade', 'priority.p0': 'P0 - Crítica', 'priority.p1': 'P1 - Alta', 'priority.p2': 'P2 - Média', 'priority.p3': 'P3 - Baixa'
+            },
+            en: {
+                'nav.list': 'List', 'nav.board': 'Board', 'nav.project': 'Project', 'nav.kanban': 'Kanban (Priorities)', 'nav.milestones': 'Milestones',
+                'nav.dashboard': 'Manager Dashboard', 'nav.analytics': 'Charts & Metrics', 'nav.theme.title': 'Toggle Dark Mode',
+                'board.sort.new': 'New', 'board.sort.old': 'Older than 3 months', 'board.sort.old.title': 'Issues created more than 3 months ago', 'board.sort.top': 'Top', 'board.sort.top.title': 'High priorities (P0/P1) or bugs',
+                'board.status': 'Status', 'board.deps.blockedBy': 'Blocked by', 'board.deps.blocking': 'Blocking',
+                'board.warn.title': 'Project status unavailable',
+                'board.warn.text': 'The GitHub token lacks the <code>read:project</code> scope. Run <code>gh auth refresh -s read:project</code> (or create a token with that scope) and reload. Meanwhile, status comes from <code>status:*</code> labels.',
+                'board.search.placeholder': 'Search by title, summary or #...',
+                'board.filter.title': 'Filters', 'board.filter.priority': 'Priority', 'board.filter.milestone': 'Milestone',
+                'board.filter.all': 'All', 'board.filter.nomilestone': 'No milestone', 'board.filter.clear': 'Clear filters',
+                'board.create': 'New issue on GitHub', 'board.boards': 'Boards', 'board.all': 'All issues', 'board.type.none': 'No type',
+                'board.actions': 'Actions', 'board.copylink': 'Copy link',
+                'board.loading': 'Loading issues...', 'board.empty': 'No issues found.', 'board.error': 'Could not load issues.',
+                'board.comments': 'Comments',
+                'board.summaries.title': 'Summaries (AI)', 'board.summaries.btn': 'Update summaries', 'board.summaries.stop': 'Stop',
+                'board.summaries.last.label': 'Last generated', 'board.summaries.never': 'Never generated',
+                'board.summaries.coverage.label': 'Coverage', 'board.summaries.coverage': '{done}/{total} issues',
+                'board.summaries.checking': 'Checking pending issues...',
+                'board.summaries.running': 'Generating {done}/{total}...',
+                'board.summaries.uptodate': 'All up to date: no pending summaries.',
+                'board.summaries.done': '{count} summary(ies) updated.',
+                'board.summaries.stopped': 'Stopped: {count} summary(ies) updated.',
+                'board.summaries.failed': '{count} failure(s).',
+                'board.summaries.noai': 'AI unavailable or not configured: queue stopped. Check "AI Settings" on the List or Kanban page.',
+                'board.summaries.error': 'Error updating summaries.',
+                'priority.none': 'No priority', 'priority.p0': 'P0 - Critical', 'priority.p1': 'P1 - High', 'priority.p2': 'P2 - Medium', 'priority.p3': 'P3 - Low'
+            }
+        };
+    </script>
+    <script src="/js/i18n.js"></script>
+    <script src="/js/app-common.js"></script>
+    <script>
+        const ALL = '__all__', NONE = '__none__';
+        let issues = [], summaries = {}, lastGenerated = null, labelTrans = {}, milestones = [], issueMeta = {};
+        let sortMode = 'new', query = '', boardFilter = ALL, statusFilter = ALL;
+        let syncing = false, stopRequested = false;
+
+        App.initTheme();
+        I18N.init();
+        document.addEventListener('i18nchange', () => { fillFilterOptions(); render(); renderSummaryInfo(); });
+        const depTexts = () => ({ blockedBy: I18N.t('board.deps.blockedBy'), blocking: I18N.t('board.deps.blocking') });
+
+        const ts = d => new Date(d || 0).getTime();
+        const esc = s => App.escapeHtml(s);
+
+        async function load() {
+            try {
+                const [issuesRes, sumRes, trRes, msRes, cfgRes] = await Promise.all([
+                    fetch('/api/issues'), fetch('/api/ai/summaries'), fetch('/api/labels/translations'),
+                    fetch('/api/milestones?state=open'), fetch('/api/github/config')
+                ]);
+                if (!issuesRes.ok) throw new Error('issues');
+                issues = (await issuesRes.json()).filter(i => !i.pull_request);
+                if (sumRes.ok) { const s = await sumRes.json(); summaries = s.summaries || {}; lastGenerated = s.lastGeneratedAt; }
+                if (trRes.ok) labelTrans = await trRes.json();
+                if (msRes.ok) milestones = await msRes.json();
+                if (cfgRes.ok) {
+                    const cfg = await cfgRes.json();
+                    if (cfg.repository) document.getElementById('create-link').href = `https://github.com/${cfg.repository}/issues/new`;
+                }
+                fillFilterOptions();
+                render();
+                renderSummaryInfo();
+                loadMeta();
+            } catch (e) {
+                console.error(e);
+                document.getElementById('post-list').innerHTML = `<div class="p-10 text-center text-sm text-red-500">${esc(I18N.t('board.error'))}</div>`;
+            }
+        }
+
+        // Status do projeto + dependências (consulta GraphQL mais lenta: carrega depois da lista)
+        async function loadMeta() {
+            try {
+                const res = await fetch('/api/issues-meta');
+                if (!res.ok) throw new Error('meta');
+                const data = await res.json();
+                issueMeta = data.meta || {};
+                document.getElementById('meta-warning').classList.toggle('hidden', !(data.warnings || []).includes('project_scope'));
+            } catch (e) { console.error(e); }
+            render();
+        }
+
+        function typeName(raw) {
+            const t = labelTrans[raw];
+            return t ? t.name : raw.replace('type:', '').toUpperCase();
+        }
+
+        function fillFilterOptions() {
+            const pSel = document.getElementById('filter-priority'), mSel = document.getElementById('filter-milestone');
+            const pVal = pSel.value, mVal = mSel.value;
+            pSel.innerHTML = `<option value="${ALL}">${esc(I18N.t('board.filter.all'))}</option>` +
+                Object.values(App.PRIORITIES).map(p => `<option value="${p.key}">${esc(I18N.t(p.i18n))}</option>`).join('');
+            mSel.innerHTML = `<option value="${ALL}">${esc(I18N.t('board.filter.all'))}</option>` +
+                `<option value="${NONE}">${esc(I18N.t('board.filter.nomilestone'))}</option>` +
+                milestones.map(m => `<option value="${m.number}">${esc(m.title)}</option>`).join('');
+            if (pVal) pSel.value = pVal;
+            if (mVal) mSel.value = mVal;
+        }
+
+        function activeFilters() {
+            return {
+                priority: document.getElementById('filter-priority').value || ALL,
+                milestone: document.getElementById('filter-milestone').value || ALL
+            };
+        }
+
+        const PRIORITY_RANK = { p0: 0, p1: 1, p2: 2, p3: 3, none: 4 };
+        const isBug = i => { const t = App.typeOf(i.labels); return !!t && t.slug === 'bug'; };
+        const isTop = i => ['p0', 'p1'].includes(App.priorityOf(i.labels)) || isBug(i);
+        const statusText = i => { const st = App.statusOf(issueMeta[i.number], i.labels, labelTrans); return st ? st.text : null; };
+
+        function visibleIssues() {
+            const f = activeFilters();
+            const q = query.trim().toLowerCase();
+            const cutoff = new Date(); cutoff.setMonth(cutoff.getMonth() - 3);
+            let list = issues.filter(i => {
+                if (sortMode === 'old' && !(ts(i.created_at) < cutoff.getTime())) return false;
+                if (sortMode === 'top' && !isTop(i)) return false;
+                if (boardFilter !== ALL) {
+                    const t = App.typeOf(i.labels);
+                    if (boardFilter === NONE ? t : (!t || t.raw !== boardFilter)) return false;
+                }
+                if (statusFilter !== ALL && statusText(i) !== statusFilter) return false;
+                if (f.priority !== ALL && App.priorityOf(i.labels) !== f.priority) return false;
+                if (f.milestone !== ALL) {
+                    if (f.milestone === NONE ? i.milestone : (!i.milestone || String(i.milestone.number) !== f.milestone)) return false;
+                }
+                if (q) {
+                    const sum = (summaries[i.number] && summaries[i.number].summary) || '';
+                    const labels = (i.labels || []).map(App.labelName).join(' ');
+                    const hay = `${i.number} ${i.title} ${i.suggestedTitle || ''} ${sum} ${labels} ${statusText(i) || ''}`.toLowerCase();
+                    if (!hay.includes(q)) return false;
+                }
+                return true;
+            });
+            if (sortMode === 'old') list.sort((a, b) => ts(a.created_at) - ts(b.created_at));
+            else if (sortMode === 'top') list.sort((a, b) =>
+                (PRIORITY_RANK[App.priorityOf(a.labels)] - PRIORITY_RANK[App.priorityOf(b.labels)]) ||
+                (Number(isBug(b)) - Number(isBug(a))) || (ts(b.created_at) - ts(a.created_at)));
+            else list.sort((a, b) => ts(b.created_at) - ts(a.created_at));
+            return list;
+        }
+
+        function render() {
+            renderBoards();
+            const list = visibleIssues();
+            const el = document.getElementById('post-list');
+            if (!list.length) {
+                el.innerHTML = `<div class="p-10 text-center text-sm text-gray-500">${esc(I18N.t('board.empty'))}</div>`;
+                return;
+            }
+            el.innerHTML = list.map(rowHtml).join('');
+        }
+
+        function rowHtml(issue) {
+            const pr = App.PRIORITIES[App.priorityOf(issue.labels)];
+            const meta = issueMeta[issue.number];
+            const st = App.statusOf(meta, issue.labels, labelTrans);
+            const title = issue.suggestedTitle || issue.title;
+            const sum = summaries[issue.number] && summaries[issue.number].summary;
+            const comments = issue.comments || 0;
+            const labels = (issue.labels || []).map(l => App.labelChipHtml(l, labelTrans)).join('');
+            const deps = App.depBadgesHtml(meta, depTexts());
+            return `
+            <a href="/issue.html?number=${issue.number}" class="post-row">
+                <div class="flex-1 min-w-0 p-4">
+                    <div class="flex flex-wrap items-center gap-x-4 gap-y-1">
+                        ${App.statusHtml(st)}
+                        <span class="inline-flex items-center gap-1.5 text-xs font-semibold"><i class="${pr.icon} ${pr.color} text-[11px]"></i>${esc(I18N.t(pr.i18n))}</span>
+                        <span class="font-mono text-xs text-gray-400">#${issue.number}</span>
+                    </div>
+                    <h3 class="mt-1.5 text-[15px] font-semibold leading-snug text-gray-900 dark:text-gray-50" title="${esc(issue.title)}">${esc(title)}</h3>
+                    ${sum ? `<p class="mt-1 text-[12.5px] leading-relaxed text-gray-500 dark:text-gray-400 line-clamp-2">${esc(sum)}</p>` : ''}
+                    ${(deps || labels) ? `<div class="mt-2.5 flex flex-wrap gap-1.5">${deps}${labels}</div>` : ''}
+                    <div class="mt-3 flex flex-wrap items-center justify-between gap-2">
+                        <div class="flex items-center gap-2 text-xs text-gray-500 dark:text-gray-400 min-w-0">
+                            ${App.avatarHtml(issue.user, 24)}
+                            <span class="font-semibold text-gray-800 dark:text-gray-200 truncate">${esc(issue.user && issue.user.login)}</span>
+                            <span>·</span><span class="whitespace-nowrap">${esc(App.timeAgo(issue.created_at))}</span>
+                        </div>
+                        ${comments ? `<span class="inline-flex items-center gap-1 text-xs text-gray-500 dark:text-gray-400" title="${esc(I18N.t('board.comments'))}"><i class="fa-regular fa-comment"></i>${comments}</span>` : ''}
+                    </div>
+                </div>
+            </a>`;
+        }
+
+        function renderBoards() {
+            const counts = new Map(); let noType = 0;
+            issues.forEach(i => {
+                const t = App.typeOf(i.labels);
+                if (t) counts.set(t.raw, (counts.get(t.raw) || 0) + 1); else noType++;
+            });
+            const item = (key, icon, label, n) =>
+                `<button type="button" class="side-item ${boardFilter === key ? 'active' : ''}" onclick="setBoard('${key}')">
+                    <span class="flex items-center gap-2 min-w-0"><i class="${icon} text-xs"></i><span class="truncate">${esc(label)}</span></span><span class="side-count">${n}</span>
+                </button>`;
+            let html = item(ALL, 'fa-solid fa-layer-group', I18N.t('board.all'), issues.length);
+            [...counts.entries()].sort((a, b) => b[1] - a[1]).forEach(([raw, n]) => {
+                html += item(raw, 'fa-solid fa-layer-group', typeName(raw), n);
+            });
+            if (noType) html += item(NONE, 'fa-regular fa-circle', I18N.t('board.type.none'), noType);
+            document.getElementById('boards').innerHTML = html;
+
+            // Status (projeto ou label status:*)
+            const stCounts = new Map();
+            issues.forEach(i => { const t = statusText(i); if (t) stCounts.set(t, (stCounts.get(t) || 0) + 1); });
+            document.getElementById('status-section').classList.toggle('hidden', stCounts.size === 0);
+            const stItem = (key, label, n, active) =>
+                `<button type="button" class="side-item ${active ? 'active' : ''}" onclick="setStatusFilter(this.dataset.k)" data-k="${esc(key)}">
+                    <span class="flex items-center gap-2 min-w-0"><i class="${key === ALL ? 'fa-solid fa-layer-group' : App.statusStyle(key).icon + ' ' + App.statusStyle(key).color} text-xs"></i><span class="truncate">${esc(label)}</span></span><span class="side-count">${n}</span>
+                </button>`;
+            let sHtml = stItem(ALL, I18N.t('board.all'), issues.length, statusFilter === ALL);
+            [...stCounts.entries()].sort((a, b) => b[1] - a[1]).forEach(([k, n]) => { sHtml += stItem(k, k, n, statusFilter === k); });
+            document.getElementById('statuses').innerHTML = sHtml;
+        }
+
+        function setBoard(key) { boardFilter = key; render(); }
+        function setStatusFilter(key) { statusFilter = key; render(); }
+        function setSort(mode) {
+            sortMode = mode;
+            document.querySelectorAll('#sort-tabs .sort-tab').forEach(b => b.classList.toggle('active', b.dataset.sort === mode));
+            render();
+        }
+        function onSearch(v) { query = v; render(); }
+        function onFilterChange() {
+            const f = activeFilters();
+            document.getElementById('filter-dot').classList.toggle('hidden', f.priority === ALL && f.milestone === ALL);
+            render();
+        }
+        function clearFilters() {
+            document.getElementById('filter-priority').value = ALL;
+            document.getElementById('filter-milestone').value = ALL;
+            onFilterChange();
+        }
+        function toggleFilter(ev) {
+            ev.stopPropagation();
+            document.getElementById('filter-panel').classList.toggle('hidden');
+        }
+        document.addEventListener('click', ev => {
+            const panel = document.getElementById('filter-panel');
+            if (!panel.classList.contains('hidden') && !panel.contains(ev.target)) panel.classList.add('hidden');
+        });
+
+        // ---------- Resumos de IA ----------
+        function renderSummaryInfo() {
+            document.getElementById('last-generated').textContent = lastGenerated ? App.formatDate(lastGenerated, true) : I18N.t('board.summaries.never');
+            const done = issues.filter(i => summaries[i.number]).length;
+            document.getElementById('coverage').textContent = I18N.t('board.summaries.coverage', { done, total: issues.length });
+        }
+
+        function setSyncUI(running) {
+            syncing = running;
+            document.getElementById('sync-icon').className = running ? 'fa-solid fa-stop text-xs' : 'fa-solid fa-rotate text-xs';
+            document.getElementById('sync-label').textContent = I18N.t(running ? 'board.summaries.stop' : 'board.summaries.btn');
+            document.getElementById('sync-progress').classList.toggle('hidden', !running);
+        }
+
+        function toggleSyncSummaries() {
+            if (syncing) { stopRequested = true; return; }
+            syncSummaries();
+        }
+
+        async function syncSummaries() {
+            const status = document.getElementById('sync-status');
+            const bar = document.getElementById('sync-bar');
+            stopRequested = false;
+            setSyncUI(true);
+            bar.style.width = '0%';
+            status.textContent = I18N.t('board.summaries.checking');
+            let processed = 0, failed = 0, heuristic = 0, stopped = false, noAI = false;
+
+            try {
+                const startRes = await fetch('/api/ai/sync-summaries/start', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+                if (!startRes.ok) throw new Error('start');
+                const start = await startRes.json();
+                const pending = start.pendingIssues || [];
+
+                if (!pending.length) {
+                    status.textContent = I18N.t('board.summaries.uptodate');
+                } else {
+                    for (let idx = 0; idx < pending.length; idx++) {
+                        if (stopRequested) { stopped = true; break; }
+                        status.textContent = I18N.t('board.summaries.running', { done: idx + 1, total: pending.length });
+                        try {
+                            const res = await fetch('/api/ai/sync-summaries/step', {
+                                method: 'POST', headers: { 'Content-Type': 'application/json' },
+                                body: JSON.stringify({ issueNumber: pending[idx] })
+                            });
+                            if (!res.ok) throw new Error('step');
+                            const data = await res.json();
+                            summaries[data.processed.number] = { summary: data.processed.summary, updatedAt: data.processed.updatedAt, provider: data.processed.provider };
+                            lastGenerated = data.lastGeneratedAt;
+                            if (data.processed.provider === 'heuristic' || data.processed.provider === 'disabled') {
+                                // IA indisponível: interrompe a fila para não encher o cache com texto automático
+                                heuristic++;
+                                noAI = true;
+                                break;
+                            }
+                            processed++;
+                        } catch (e) {
+                            failed++;
+                        }
+                        bar.style.width = `${Math.round(((idx + 1) / pending.length) * 100)}%`;
+                        renderSummaryInfo();
+                        render();
+                    }
+                    const parts = [I18N.t(stopped ? 'board.summaries.stopped' : 'board.summaries.done', { count: processed })];
+                    if (failed) parts.push(I18N.t('board.summaries.failed', { count: failed }));
+                    if (noAI) parts.push(I18N.t('board.summaries.noai'));
+                    status.textContent = parts.join(' ');
+                }
+            } catch (e) {
+                console.error(e);
+                status.textContent = I18N.t('board.summaries.error');
+            } finally {
+                setSyncUI(false);
+                renderSummaryInfo();
+            }
+        }
+
+        load();
+    </script>
+</body>
+</html>

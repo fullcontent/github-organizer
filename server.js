@@ -8,6 +8,7 @@ const { execSync } = require('child_process');
 const { AsyncLocalStorage } = require('async_hooks');
 
 const app = express();
+const crypto = require('crypto');
 const requestContext = new AsyncLocalStorage();
 
 app.use(express.json());
@@ -749,6 +750,297 @@ app.get('/api/issues/:number/explain', async (req, res) => {
     } catch (error) {
         console.error('Erro ao gerar explicação da issue:', error.response?.data || error.message);
         res.status(500).json({ error: 'Erro ao gerar explicação da issue', details: error.message });
+    }
+});
+
+// -------------------------------------------------------------
+// STATUS DO PROJETO (GitHub Projects v2) + DEPENDÊNCIAS (blocked by / blocking) via GraphQL
+// -------------------------------------------------------------
+const issueMetaCache = { key: null, timestamp: 0, data: null };
+
+// Consulta A: dependências + issue pai (só precisa de leitura do repositório)
+const ISSUE_DEPS_QUERY = `
+query($owner: String!, $name: String!, $after: String) {
+  repository(owner: $owner, name: $name) {
+    issues(first: 50, states: OPEN, after: $after, orderBy: {field: CREATED_AT, direction: DESC}) {
+      pageInfo { hasNextPage endCursor }
+      nodes {
+        number
+        parent { number title state }
+        blockedBy(first: 20) { nodes { number title state } }
+        blocking(first: 20) { nodes { number title state } }
+      }
+    }
+  }
+}`;
+
+// Consulta B: status/campos do GitHub Projects v2 (exige o escopo read:project no token)
+const ISSUE_PROJECTS_QUERY = `
+query($owner: String!, $name: String!, $after: String) {
+  repository(owner: $owner, name: $name) {
+    issues(first: 50, states: OPEN, after: $after, orderBy: {field: CREATED_AT, direction: DESC}) {
+      pageInfo { hasNextPage endCursor }
+      nodes {
+        number
+        projectItems(first: 5) {
+          nodes {
+            project { title url statusField: field(name: "Status") { ... on ProjectV2SingleSelectField { options { name } } } }
+            fieldValues(first: 20) {
+              nodes {
+                __typename
+                ... on ProjectV2ItemFieldSingleSelectValue { value: name field { ... on ProjectV2FieldCommon { fieldName: name } } }
+                ... on ProjectV2ItemFieldTextValue { value: text field { ... on ProjectV2FieldCommon { fieldName: name } } }
+                ... on ProjectV2ItemFieldIterationValue { value: title field { ... on ProjectV2FieldCommon { fieldName: name } } }
+                ... on ProjectV2ItemFieldNumberValue { numValue: number field { ... on ProjectV2FieldCommon { fieldName: name } } }
+                ... on ProjectV2ItemFieldDateValue { value: date field { ... on ProjectV2FieldCommon { fieldName: name } } }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}`;
+
+function simplifyProjects(node) {
+    return ((node.projectItems && node.projectItems.nodes) || []).filter(Boolean).map(item => {
+        const fields = ((item.fieldValues && item.fieldValues.nodes) || [])
+            .filter(fv => fv && fv.field && fv.field.fieldName && (fv.value != null || fv.numValue != null))
+            .map(fv => ({ name: fv.field.fieldName, type: fv.__typename, value: fv.value != null ? String(fv.value) : String(fv.numValue) }));
+        const statusField = fields.find(f => f.type === 'ProjectV2ItemFieldSingleSelectValue' && /^(status|estado|situa)/i.test(f.name));
+        return {
+            title: item.project ? item.project.title : '',
+            url: item.project ? item.project.url : '',
+            status: statusField ? statusField.value : null,
+            statusOptions: item.project && item.project.statusField ? (item.project.statusField.options || []).map(o => o.name) : [],
+            fields
+        };
+    });
+}
+
+function simplifyDeps(node) {
+    const mapIssues = conn => ((conn && conn.nodes) || []).filter(Boolean).map(i => ({ number: i.number, title: i.title, state: i.state }));
+    return {
+        blockedBy: mapIssues(node.blockedBy),
+        blocking: mapIssues(node.blocking),
+        parent: node.parent ? { number: node.parent.number, title: node.parent.title, state: node.parent.state } : null
+    };
+}
+
+// Percorre todas as páginas de uma consulta GraphQL; devolve { nodes, errors }
+async function graphqlAllIssues(query, owner, name, token) {
+    const nodes = [];
+    const errors = [];
+    let after = null;
+    for (let page = 0; page < 10; page++) {
+        const { data } = await axios.post('https://api.github.com/graphql',
+            { query, variables: { owner, name, after } },
+            { headers: { 'Authorization': `Bearer ${token}`, 'User-Agent': 'github-organizer' } });
+        if (data.errors) errors.push(...data.errors);
+        const issues = data.data && data.data.repository && data.data.repository.issues;
+        if (!issues) break;
+        nodes.push(...issues.nodes.filter(Boolean));
+        if (!issues.pageInfo.hasNextPage) break;
+        after = issues.pageInfo.endCursor;
+    }
+    return { nodes, errors };
+}
+
+async function getIssueMeta(forceRefresh = false) {
+    const repo = getRepo();
+    const token = getGitHubToken();
+    // O cache é por repositório + token (tokens com escopos diferentes podem enxergar dados diferentes)
+    const cacheKey = `${repo}:${crypto.createHash('sha256').update(String(token)).digest('hex').slice(0, 12)}`;
+    if (!forceRefresh && issueMetaCache.data && issueMetaCache.key === cacheKey && Date.now() - issueMetaCache.timestamp < 5 * 60 * 1000) {
+        return issueMetaCache.data;
+    }
+    const [owner, name] = String(repo).split('/');
+    const meta = {};
+    const warnings = [];
+    const ensure = n => (meta[n] = meta[n] || { projects: [], blockedBy: [], blocking: [], parent: null });
+
+    const deps = await graphqlAllIssues(ISSUE_DEPS_QUERY, owner, name, token);
+    deps.nodes.forEach(n => Object.assign(ensure(n.number), simplifyDeps(n)));
+    if (deps.errors.length) warnings.push('dependencies_error');
+
+    try {
+        const proj = await graphqlAllIssues(ISSUE_PROJECTS_QUERY, owner, name, token);
+        proj.nodes.forEach(n => { ensure(n.number).projects = simplifyProjects(n); });
+        if (proj.errors.length) {
+            console.error('Aviso GraphQL (projetos):', proj.errors.map(e => e.message).join(' | ').slice(0, 300));
+            warnings.push('project_scope');
+        }
+    } catch (e) {
+        console.error('Erro GraphQL (projetos):', e.response?.data?.message || e.message);
+        warnings.push('project_scope');
+    }
+
+    // Projetos encontrados + ordem das opções de status (usada pela tela "Projeto")
+    const projectsMap = new Map();
+    Object.values(meta).forEach(m => m.projects.forEach(p => {
+        if (!projectsMap.has(p.title)) projectsMap.set(p.title, { title: p.title, url: p.url, statusOptions: p.statusOptions || [] });
+    }));
+    Object.values(meta).forEach(m => m.projects.forEach(p => { delete p.statusOptions; }));
+
+    const result = { meta, warnings, projects: [...projectsMap.values()] };
+    issueMetaCache.key = cacheKey;
+    issueMetaCache.timestamp = Date.now();
+    issueMetaCache.data = result;
+    return result;
+}
+
+// Status do projeto + dependências de todas as issues abertas (uma consulta, cache de 5 min)
+app.get('/api/issues-meta', async (req, res) => {
+    try {
+        res.json(await getIssueMeta(req.query.refresh === 'true'));
+    } catch (error) {
+        console.error('Erro ao buscar metadados (projeto/dependências):', error.response?.data || error.message);
+        res.status(500).json({ error: 'Erro ao buscar status do projeto e dependências', meta: {}, warnings: ['request_failed'] });
+    }
+});
+
+// Detalhe de uma issue para a página de post (NÃO chama a IA: só devolve o resumo já salvo, se existir)
+app.get('/api/issues/:number/detail', async (req, res) => {
+    try {
+        const { data: issue } = await api.get(`/issues/${req.params.number}`);
+        const id = String(issue.number);
+        const cached = loadJsonFile(SUMMARIES_CACHE_FILE, {})[id];
+        const titleCache = loadJsonFile(SUGGESTED_TITLES_FILE, {})[id];
+
+        res.json({
+            number: issue.number,
+            title: issue.title,
+            suggestedTitle: titleCache ? titleCache.suggestedTitle : null,
+            state: issue.state,
+            html_url: issue.html_url,
+            body: issue.body || '',
+            labels: (issue.labels || []).map(l => typeof l === 'string' ? { name: l, color: 'e2e8f0' } : { name: l.name, color: l.color || 'e2e8f0' }),
+            milestone: issue.milestone ? { id: issue.milestone.id, number: issue.milestone.number, title: issue.milestone.title } : null,
+            user: { login: issue.user?.login || 'Autor', avatar_url: issue.user?.avatar_url || '', html_url: issue.user?.html_url || '' },
+            created_at: issue.created_at,
+            updated_at: issue.updated_at,
+            closed_at: issue.closed_at,
+            comments: issue.comments || 0,
+            reactions: { total_count: issue.reactions?.total_count || 0 },
+            summary: cached && cached.summary ? {
+                text: cached.summary,
+                updatedAt: cached.updatedAt || null,
+                provider: cached.provider || null,
+                providerInfo: cached.providerInfo || null
+            } : null
+        });
+    } catch (error) {
+        console.error('Erro ao buscar detalhe da issue:', error.response?.data || error.message);
+        res.status(error.response?.status === 404 ? 404 : 500).json({ error: 'Erro ao buscar a issue no GitHub' });
+    }
+});
+
+// Comentários de uma issue (somente leitura)
+app.get('/api/issues/:number/comments', async (req, res) => {
+    try {
+        const { data } = await api.get(`/issues/${req.params.number}/comments?per_page=100`);
+        res.json(data.map(c => ({
+            id: c.id,
+            user: { login: c.user?.login || 'Autor', avatar_url: c.user?.avatar_url || '' },
+            body: c.body || '',
+            created_at: c.created_at,
+            html_url: c.html_url
+        })));
+    } catch (error) {
+        console.error('Erro ao buscar comentários da issue:', error.response?.data || error.message);
+        res.status(500).json({ error: 'Erro ao buscar comentários da issue' });
+    }
+});
+
+// Atividade recente (eventos: labels, milestone, fechamento...) de uma issue
+app.get('/api/issues/:number/events', async (req, res) => {
+    try {
+        const { data } = await api.get(`/issues/${req.params.number}/events?per_page=100`);
+        res.json(data.map(e => ({
+            id: e.id,
+            event: e.event,
+            actor: { login: e.actor?.login || 'GitHub', avatar_url: e.actor?.avatar_url || '' },
+            created_at: e.created_at,
+            label: e.label ? { name: e.label.name, color: e.label.color } : null,
+            milestone: e.milestone ? { title: e.milestone.title } : null,
+            rename: e.rename || null
+        })));
+    } catch (error) {
+        console.error('Erro ao buscar atividade da issue:', error.response?.data || error.message);
+        res.status(500).json({ error: 'Erro ao buscar atividade da issue' });
+    }
+});
+
+// -------------------------------------------------------------
+// RESUMOS DE IA: visão geral + fila de atualização automática
+// -------------------------------------------------------------
+
+// Um resumo precisa ser (re)gerado se não existe, veio de heurística, ou o título/descrição mudaram desde a geração
+function summaryNeedsUpdate(issue, cached) {
+    if (!cached || !cached.summary) return true;
+    if (cached.provider === 'heuristic' || cached.provider === 'disabled') return true;
+    if (cached.title !== issue.title) return true;
+    if ((cached.body || '') !== (issue.body || '')) return true;
+    return false;
+}
+
+// Data (ISO) da última geração = maior updatedAt entre os resumos feitos por IA (ignora o texto heurístico de fallback)
+function getLastSummaryGeneration(summaries) {
+    let last = null;
+    Object.values(summaries).forEach(s => {
+        if (!s || !s.updatedAt || s.provider === 'heuristic' || s.provider === 'disabled') return;
+        if (!last || s.updatedAt > last) last = s.updatedAt;
+    });
+    return last;
+}
+
+app.get('/api/ai/summaries', (req, res) => {
+    const summaries = loadJsonFile(SUMMARIES_CACHE_FILE, {});
+    const slim = {};
+    Object.keys(summaries).forEach(k => {
+        const s = summaries[k];
+        if (s && s.summary) slim[k] = { summary: s.summary, updatedAt: s.updatedAt || null, provider: s.provider || null };
+    });
+    res.json({ summaries: slim, count: Object.keys(slim).length, lastGeneratedAt: getLastSummaryGeneration(summaries) });
+});
+
+// Inicia a fila: devolve as issues abertas com resumo ausente/desatualizado
+app.post('/api/ai/sync-summaries/start', async (req, res) => {
+    try {
+        const summaries = loadJsonFile(SUMMARIES_CACHE_FILE, {});
+        const openIssues = (await getAllIssues(true)).filter(i => i.state === 'open');
+        const pending = openIssues.filter(i => summaryNeedsUpdate(i, summaries[String(i.number)])).map(i => i.number);
+
+        res.json({
+            success: true,
+            totalOpen: openIssues.length,
+            pendingCount: pending.length,
+            alreadyUpToDate: openIssues.length - pending.length,
+            pendingIssues: pending,
+            lastGeneratedAt: getLastSummaryGeneration(summaries)
+        });
+    } catch (e) {
+        console.error('Erro ao iniciar fila de resumos:', e.message);
+        res.status(500).json({ error: 'Erro ao inicializar fila de resumos: ' + e.message });
+    }
+});
+
+// Processa UMA issue da fila (evita timeout de serverless)
+app.post('/api/ai/sync-summaries/step', async (req, res) => {
+    try {
+        const issueNumber = Number(req.body?.issueNumber);
+        if (!issueNumber) return res.status(400).json({ error: 'issueNumber é obrigatório' });
+
+        const result = await explainIssue(String(issueNumber), true);
+        const summaries = loadJsonFile(SUMMARIES_CACHE_FILE, {});
+        res.json({
+            success: true,
+            processed: { number: result.number, summary: result.summary, updatedAt: result.updatedAt, provider: result.provider },
+            lastGeneratedAt: getLastSummaryGeneration(summaries)
+        });
+    } catch (e) {
+        console.error('Erro no passo da fila de resumos:', e.response?.data || e.message);
+        res.status(500).json({ error: 'Erro ao gerar resumo: ' + e.message });
     }
 });
 

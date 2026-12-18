@@ -4,53 +4,39 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>GitHub Organizer - Milestones</title>
-    <script>
-        tailwind = {
-            config: {
-                darkMode: 'class'
-            }
-        }
-    </script>
     <script src="https://cdn.tailwindcss.com"></script>
+    <script src="/js/tailwind-config.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/sortablejs@latest/Sortable.min.js"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <style>
-        html.dark {
-            color-scheme: dark;
-        }
-        html.dark body {
-            background-color: #0b1120;
-            color: #f1f5f9;
-        }
-        html.dark input, html.dark select, html.dark textarea {
-            background-color: #1e293b;
-            color: #f8fafc;
-            border-color: #334155;
-        }
-    </style>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+    <link rel="stylesheet" href="/css/theme.css">
 </head>
 <body class="bg-gray-100 dark:bg-gray-900 text-gray-800 dark:text-gray-100 font-sans h-screen flex flex-col overflow-hidden transition-colors duration-200">
     <!-- Navbar -->
-    <nav class="bg-blue-600 dark:bg-gray-800 text-white p-4 shadow-md mb-3 flex-shrink-0 transition-colors">
-        <div class="container mx-auto flex flex-wrap justify-between items-center max-w-7xl gap-4">
-            <div class="flex items-center space-x-2">
-                <span class="text-2xl">🚀</span>
-                <span class="font-bold text-xl tracking-tight">GitHub Organizer</span>
+    <nav class="app-nav mb-3">
+        <div class="container mx-auto px-4 max-w-none app-nav-top">
+            <div class="app-brand">
+                <span class="app-logo"><i class="fa-solid fa-rocket"></i></span>
+                <span>GitHub Organizer</span>
             </div>
-            <div class="flex items-center space-x-4 text-sm md:text-base">
-                <a href="/" class="hover:text-blue-200 dark:hover:text-blue-400" data-i18n="nav.list">Lista</a>
-                <a href="/kanban.html" class="hover:text-blue-200 dark:hover:text-blue-400" data-i18n="nav.kanban">Kanban (Prioridades)</a>
-                <a href="/milestones.html" class="font-bold underline decoration-2 underline-offset-4 text-white" data-i18n="nav.milestones">Metas</a>
-                <a href="/dashboard.html" class="hover:text-blue-200 dark:hover:text-blue-400" data-i18n="nav.dashboard">Dashboard Gestor</a>
-                <a href="/analytics.html" class="hover:text-blue-200 dark:hover:text-blue-400" data-i18n="nav.analytics">Gráficos & Métricas</a>
-
-                <!-- Seletor de Idioma -->
-                <div id="i18n-switcher" class="flex items-center gap-1 text-xs font-bold px-2 py-1 rounded-lg bg-blue-700 dark:bg-gray-700"></div>
-
-                <!-- Toggle Dark Mode -->
-                <button id="theme-toggle" onclick="toggleDarkMode()" class="p-2 rounded-lg bg-blue-700 dark:bg-gray-700 hover:bg-blue-800 dark:hover:bg-gray-600 text-yellow-300 dark:text-yellow-400 text-xs focus:outline-none" data-i18n-title="nav.theme.title" title="Alternar Modo Escuro">
+            <div class="app-actions">
+                <div id="i18n-switcher" class="app-btn"></div>
+                <button id="theme-toggle" onclick="toggleDarkMode()" class="app-btn" data-i18n-title="nav.theme.title" title="Alternar Modo Escuro">
                     <i id="theme-icon" class="fa-solid fa-moon"></i>
                 </button>
+            </div>
+        </div>
+        <div class="container mx-auto px-4 max-w-none">
+            <div class="app-tabs">
+            <a href="/" class="app-tab"><i class="fa-solid fa-list"></i><span data-i18n="nav.list">Lista</span></a>
+            <a href="/board.html" class="app-tab"><i class="fa-regular fa-lightbulb"></i><span data-i18n="nav.board">Board</span></a>
+            <a href="/status.html" class="app-tab"><i class="fa-solid fa-diagram-project"></i><span data-i18n="nav.project">Projeto</span></a>
+            <a href="/kanban.html" class="app-tab"><i class="fa-solid fa-table-columns"></i><span data-i18n="nav.kanban">Kanban (Prioridades)</span></a>
+            <a href="/milestones.html" class="app-tab active"><i class="fa-solid fa-flag"></i><span data-i18n="nav.milestones">Metas</span></a>
+            <a href="/dashboard.html" class="app-tab"><i class="fa-solid fa-gauge-high"></i><span data-i18n="nav.dashboard">Dashboard Gestor</span></a>
+            <a href="/analytics.html" class="app-tab"><i class="fa-solid fa-chart-line"></i><span data-i18n="nav.analytics">Gráficos & Métricas</span></a>
             </div>
         </div>
     </nav>
@@ -177,6 +163,7 @@
         window.PAGE_I18N = {
             pt: {
                 'nav.list': 'Lista',
+                'nav.board': 'Board', 'nav.project': 'Projeto',
                 'nav.kanban': 'Kanban (Prioridades)',
                 'nav.milestones': 'Metas',
                 'nav.dashboard': 'Dashboard Gestor',
@@ -229,6 +216,7 @@
             },
             en: {
                 'nav.list': 'List',
+                'nav.board': 'Board', 'nav.project': 'Project',
                 'nav.kanban': 'Kanban (Priorities)',
                 'nav.milestones': 'Milestones',
                 'nav.dashboard': 'Manager Dashboard',

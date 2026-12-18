@@ -5,63 +5,43 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>GitHub Organizer - Issue List</title>
     <meta name="description" content="GitHub Organizer: open-source AI-powered dashboard, kanban board and milestone tracker for organizing GitHub issues.">
-    <script>
-        tailwind = {
-            config: {
-                darkMode: 'class'
-            }
-        }
-    </script>
     <script src="https://cdn.tailwindcss.com"></script>
+    <script src="/js/tailwind-config.js"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <style>
-        html.dark {
-            color-scheme: dark;
-        }
-        html.dark body {
-            background-color: #0b1120;
-            color: #f1f5f9;
-        }
-        html.dark input, html.dark select, html.dark textarea {
-            background-color: #1e293b;
-            color: #f8fafc;
-            border-color: #334155;
-        }
-        html.dark option {
-            background-color: #1e293b;
-            color: #f8fafc;
-        }
-    </style>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+    <link rel="stylesheet" href="/css/theme.css">
 </head>
 <body class="bg-gray-100 dark:bg-gray-900 text-gray-800 dark:text-gray-100 font-sans min-h-screen flex flex-col transition-colors duration-200">
     <!-- Navbar -->
-    <nav class="bg-blue-600 dark:bg-gray-800 text-white p-4 shadow-md mb-4 flex-shrink-0 transition-colors">
-        <div class="container mx-auto flex flex-wrap justify-between items-center max-w-[98%] gap-4">
-            <div class="flex items-center space-x-2">
-                <span class="text-2xl">🚀</span>
-                <span class="font-bold text-xl tracking-tight">GitHub Organizer</span>
+    <nav class="app-nav mb-4">
+        <div class="container mx-auto px-4 max-w-[98%] app-nav-top">
+            <div class="app-brand">
+                <span class="app-logo"><i class="fa-solid fa-rocket"></i></span>
+                <span>GitHub Organizer</span>
             </div>
-            <div class="flex flex-wrap items-center gap-4 text-sm md:text-base">
-                <a href="/" class="font-bold underline decoration-2 underline-offset-4 text-white" data-i18n="nav.list">List</a>
-                <a href="/kanban.html" class="hover:text-blue-200 dark:hover:text-blue-400 transition-colors" data-i18n="nav.kanban">Kanban (Priorities)</a>
-                <a href="/milestones.html" class="hover:text-blue-200 dark:hover:text-blue-400 transition-colors" data-i18n="nav.milestones">Milestones</a>
-                <a href="/dashboard.html" class="hover:text-blue-200 dark:hover:text-blue-400 transition-colors" data-i18n="nav.dashboard">Manager Dashboard</a>
-                <a href="/analytics.html" class="hover:text-blue-200 dark:hover:text-blue-400 transition-colors" data-i18n="nav.analytics">Charts & Metrics</a>
-
-                <!-- Botão Configuração IA -->
-                <button onclick="openAIConfigModal()" class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-700 dark:bg-gray-700 hover:bg-blue-800 dark:hover:bg-gray-600 text-white text-xs font-semibold shadow-xs transition-all focus:outline-none" data-i18n-title="nav.aiconfig.title" title="Configure AI Server & Keys">
+            <div class="app-actions">
+                <button onclick="openAIConfigModal()" class="app-btn" data-i18n-title="nav.aiconfig.title" title="Configurar Servidor de IA & Chaves">
                     <span id="nav-ai-status-dot" class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
                     <i class="fa-solid fa-sliders"></i>
-                    <span data-i18n="nav.aiconfig">AI Settings</span>
+                    <span data-i18n="nav.aiconfig">Configuração IA</span>
                 </button>
-
-                <!-- Seletor de Idioma -->
-                <div id="i18n-switcher" class="flex items-center gap-1 text-xs font-bold px-2 py-1 rounded-lg bg-blue-700 dark:bg-gray-700"></div>
-
-                <!-- Toggle Dark Mode -->
-                <button id="theme-toggle" onclick="toggleDarkMode()" class="p-2 rounded-lg bg-blue-700 dark:bg-gray-700 hover:bg-blue-800 dark:hover:bg-gray-600 text-yellow-300 dark:text-yellow-400 transition-all text-sm focus:outline-none" data-i18n-title="nav.theme.title" title="Toggle Dark Mode">
+                <div id="i18n-switcher" class="app-btn"></div>
+                <button id="theme-toggle" onclick="toggleDarkMode()" class="app-btn" data-i18n-title="nav.theme.title" title="Alternar Modo Escuro">
                     <i id="theme-icon" class="fa-solid fa-moon"></i>
                 </button>
+            </div>
+        </div>
+        <div class="container mx-auto px-4 max-w-[98%]">
+            <div class="app-tabs">
+            <a href="/" class="app-tab active"><i class="fa-solid fa-list"></i><span data-i18n="nav.list">Lista</span></a>
+            <a href="/board.html" class="app-tab"><i class="fa-regular fa-lightbulb"></i><span data-i18n="nav.board">Board</span></a>
+            <a href="/status.html" class="app-tab"><i class="fa-solid fa-diagram-project"></i><span data-i18n="nav.project">Projeto</span></a>
+            <a href="/kanban.html" class="app-tab"><i class="fa-solid fa-table-columns"></i><span data-i18n="nav.kanban">Kanban (Prioridades)</span></a>
+            <a href="/milestones.html" class="app-tab"><i class="fa-solid fa-flag"></i><span data-i18n="nav.milestones">Metas</span></a>
+            <a href="/dashboard.html" class="app-tab"><i class="fa-solid fa-gauge-high"></i><span data-i18n="nav.dashboard">Dashboard Gestor</span></a>
+            <a href="/analytics.html" class="app-tab"><i class="fa-solid fa-chart-line"></i><span data-i18n="nav.analytics">Gráficos & Métricas</span></a>
             </div>
         </div>
     </nav>
@@ -543,6 +523,7 @@
         window.PAGE_I18N = {
             pt: {
                 'nav.list': 'Lista',
+                'nav.board': 'Board', 'nav.project': 'Projeto',
                 'nav.kanban': 'Kanban (Prioridades)',
                 'nav.milestones': 'Metas',
                 'nav.dashboard': 'Dashboard Gestor',
@@ -689,6 +670,7 @@
             },
             en: {
                 'nav.list': 'List',
+                'nav.board': 'Board', 'nav.project': 'Project',
                 'nav.kanban': 'Kanban (Priorities)',
                 'nav.milestones': 'Milestones',
                 'nav.dashboard': 'Manager Dashboard',
@@ -1120,119 +1102,9 @@
         }
 
         // Modal de Explicação da Issue
-        async function openIssueModal(issueNumber) {
-            activeModalIssueNumber = issueNumber;
-            const modal = document.getElementById('issue-modal');
-            const aiLoading = document.getElementById('modal-ai-loading');
-            const aiSummary = document.getElementById('modal-ai-summary');
-            const bodyContainer = document.getElementById('modal-body-container');
-
-            modal.style.display = 'flex';
-            aiLoading.style.display = 'flex';
-            aiSummary.style.display = 'none';
-
-            // Por padrão, a descrição original inicia RECOLHIDA conforme solicitado
-            bodyContainer.style.display = 'none';
-            const accIcon = document.getElementById('accordion-icon');
-            if (accIcon) accIcon.className = 'fa-solid fa-chevron-down text-xs';
-            const accLabel = document.getElementById('accordion-label');
-            if (accLabel) accLabel.innerText = I18N.t('issuemodal.body.expand');
-
-            const issueObj = allIssuesData.find(i => i.number == issueNumber);
-            if (issueObj) {
-                document.getElementById('modal-number').innerText = `#${issueObj.number}`;
-                document.getElementById('modal-title').innerText = issueObj.title;
-                document.getElementById('modal-github-link').href = issueObj.html_url;
-
-                bodyContainer.innerText = issueObj.body ? issueObj.body.trim() : I18N.t('issuemodal.body.none');
-
-                const priorityLabel = (issueObj.labels || []).find(l => (typeof l === 'string' ? l : l.name).startsWith('priority:'));
-                const pVal = priorityLabel ? (typeof priorityLabel === 'string' ? priorityLabel : priorityLabel.name) : 'none';
-                const pill = document.getElementById('modal-priority-pill');
-                pill.innerText = pVal.replace('priority:', '').toUpperCase();
-                pill.className = `text-[10px] font-bold px-2 py-0.5 rounded ${getPriorityPillClass(pVal)}`;
-
-                const mPill = document.getElementById('modal-milestone-pill');
-                if (issueObj.milestone) {
-                    mPill.innerText = `🏁 ${issueObj.milestone.title}`;
-                    mPill.style.display = 'inline-block';
-                } else {
-                    mPill.style.display = 'none';
-                }
-
-                // Direcionamento da Demanda: Popular Select de Metas (Milestones)
-                const msSelect = document.getElementById('modal-select-milestone');
-                if (msSelect) {
-                    msSelect.innerHTML = `<option value="null">${I18N.t('issuemodal.milestone.none')}</option>`;
-                    availableMilestones.forEach(m => {
-                        const opt = document.createElement('option');
-                        opt.value = String(m.number);
-                        opt.innerText = m.title;
-                        msSelect.appendChild(opt);
-                    });
-                    msSelect.value = issueObj.milestone ? String(issueObj.milestone.number) : 'null';
-                }
-
-                // Direcionamento da Demanda: Selecionar Prioridade
-                const pSelect = document.getElementById('modal-select-priority');
-                if (pSelect) {
-                    pSelect.value = pVal;
-                }
-
-                // Labels Traduzidas e Explicadas em Linguagem Simples
-                const labelsBox = document.getElementById('modal-labels');
-                const rawLabels = issueObj.labels || [];
-                if (rawLabels.length === 0) {
-                    labelsBox.innerHTML = `<span class="text-xs text-gray-400">${I18N.t('issuemodal.labels.none')}</span>`;
-                } else {
-                    labelsBox.innerHTML = rawLabels.map(l => {
-                        const rawName = typeof l === 'string' ? l : l.name;
-                        const trans = labelTranslationsMap[rawName];
-                        if (trans) {
-                            return `
-                                <div class="flex items-start gap-2.5 p-2 rounded-lg bg-white dark:bg-gray-800/80 border border-gray-200 dark:border-gray-700 shadow-2xs">
-                                    <span class="inline-flex items-center gap-1.5 text-[11px] font-bold px-2.5 py-0.5 rounded-full border flex-shrink-0" style="background-color: #${trans.color}15; color: #${trans.color}; border-color: #${trans.color}40;">
-                                        <i class="fa-solid ${trans.icon || 'fa-tag'} text-[10px]"></i>
-                                        <span>${escapeHtml(trans.name)}</span>
-                                    </span>
-                                    <div class="text-[11px] text-gray-600 dark:text-gray-300 leading-snug">
-                                        ${escapeHtml(trans.description)}
-                                    </div>
-                                </div>
-                            `;
-                        } else {
-                            const lColor = (typeof l === 'object' && l.color) ? l.color : '64748b';
-                            return `
-                                <div class="flex items-center gap-2 p-1.5 rounded-lg bg-white dark:bg-gray-800/80 border border-gray-200 dark:border-gray-700">
-                                    <span class="inline-block text-[11px] font-semibold px-2 py-0.5 rounded-full border" style="background-color: #${lColor}20; color: #${lColor}; border-color: #${lColor}40;">
-                                        ${escapeHtml(rawName)}
-                                    </span>
-                                </div>
-                            `;
-                        }
-                    }).join('');
-                }
-            }
-
-            try {
-                const res = await fetch(`/api/issues/${issueNumber}/explain`);
-                if (!res.ok) throw new Error('Falha ao obter explicação: ' + res.statusText);
-                const data = await res.json();
-
-                aiSummary.innerText = data.summary;
-
-                const resolvedBody = data.body || data.issue?.body || (issueObj && issueObj.body) || '';
-                bodyContainer.innerText = resolvedBody ? resolvedBody.trim() : I18N.t('issuemodal.body.none');
-
-                aiLoading.style.display = 'none';
-                aiSummary.style.display = 'block';
-
-            } catch (err) {
-                console.error(err);
-                aiLoading.style.display = 'none';
-                aiSummary.style.display = 'block';
-                aiSummary.innerText = I18N.t('js.ai.summary.error');
-            }
+        // As issues agora abrem na página dedicada (estilo post), não mais em modal
+        function openIssueModal(issueNumber) {
+            window.location.href = '/issue.html?number=' + encodeURIComponent(issueNumber);
         }
 
         async function updateModalMilestone(newMilestone) {

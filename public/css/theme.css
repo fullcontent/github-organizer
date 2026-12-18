@@ -1,0 +1,161 @@
+/* Tema compartilhado do GitHub Organizer — inspirado no portal do Changelogfy.
+   Paleta (dark): fundo #0a0a0a, texto #fafafa, secundário #a1a1a1, bordas #262626. */
+
+html { font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
+html.dark { color-scheme: dark; }
+html.dark body { background-color: #0a0a0a; color: #fafafa; }
+html.dark input, html.dark select, html.dark textarea {
+    background-color: #171717;
+    color: #fafafa;
+    border-color: #262626;
+}
+html.dark option { background-color: #171717; color: #fafafa; }
+
+/* ---------- Cabeçalho ---------- */
+.app-nav {
+    flex-shrink: 0;
+    border-bottom: 1px solid #e5e5e5;
+    background: transparent;
+}
+html.dark .app-nav { border-color: #262626; }
+
+.app-nav-top {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+    gap: 12px; padding-top: 14px; padding-bottom: 8px;
+}
+.app-brand { display: flex; align-items: center; gap: 10px; font-weight: 600; font-size: 15px; letter-spacing: -0.01em; color: #0a0a0a; }
+html.dark .app-brand { color: #fafafa; }
+.app-logo {
+    width: 30px; height: 30px; border-radius: 8px; display: grid; place-items: center;
+    background: linear-gradient(135deg, #2563eb, #06b6d4); color: #fff; font-size: 13px;
+}
+.app-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+
+.app-btn {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 6px 10px; border-radius: 8px;
+    border: 1px solid #e5e5e5; background: #fff; color: #404040;
+    font-size: 12px; font-weight: 600; line-height: 1.2; cursor: pointer;
+    transition: background-color .15s, border-color .15s, color .15s;
+}
+.app-btn:hover { background: #f5f5f5; }
+html.dark .app-btn { background: #171717; border-color: #262626; color: #d4d4d4; }
+html.dark .app-btn:hover { background: #262626; color: #fafafa; }
+#i18n-switcher.app-btn { gap: 4px; padding: 6px 10px; font-weight: 700; }
+
+.app-tabs {
+    display: flex; gap: 2px; overflow-x: auto; margin-bottom: -1px;
+    scrollbar-width: none;
+}
+.app-tabs::-webkit-scrollbar { display: none; }
+.app-tab {
+    display: inline-flex; align-items: center; gap: 7px; white-space: nowrap;
+    padding: 8px 12px; font-size: 14px; font-weight: 500; color: #737373;
+    border: 1px solid transparent; border-bottom: 0; border-radius: 8px 8px 0 0;
+    transition: color .15s, background-color .15s;
+}
+.app-tab i { font-size: 13px; }
+.app-tab:hover { color: #171717; }
+html.dark .app-tab { color: #a1a1a1; }
+html.dark .app-tab:hover { color: #fafafa; }
+.app-tab.active { color: #0a0a0a; background: #f5f5f5; border-color: #e5e5e5; }
+html.dark .app-tab.active { color: #fafafa; background: #0a0a0a; border-color: #262626; }
+
+/* ---------- Scrollbars discretas ---------- */
+html.dark ::-webkit-scrollbar { width: 8px; height: 8px; }
+html.dark ::-webkit-scrollbar-track { background: transparent; }
+html.dark ::-webkit-scrollbar-thumb { background: #333; border-radius: 8px; }
+html.dark ::-webkit-scrollbar-thumb:hover { background: #4a4a4a; }
+
+/* ---------- Abas de ordenação (Novos / Em alta / Top) ---------- */
+.sort-tab {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 5px 12px; border-radius: 6px;
+    font-weight: 600; font-size: 12px; color: #737373;
+    transition: background-color .15s, color .15s;
+}
+.sort-tab:hover { color: #171717; }
+.sort-tab.active { background-color: #e5e5e5; color: #0a0a0a; }
+html.dark .sort-tab { color: #a1a1a1; }
+html.dark .sort-tab:hover { color: #fafafa; }
+html.dark .sort-tab.active { background-color: #262626; color: #fafafa; }
+
+/* ---------- Telas Board / Issue (estilo portal de feedback) ---------- */
+.panel { background: #fff; border: 1px solid #e5e5e5; border-radius: 12px; }
+html.dark .panel { background: #0f0f0f; border-color: #262626; }
+
+.post-row { display: flex; border-bottom: 1px solid #e5e5e5; transition: background-color .15s; }
+.post-row:last-child { border-bottom: 0; }
+.post-row:hover { background: #fafafa; }
+html.dark .post-row { border-color: #262626; }
+html.dark .post-row:hover { background: #141414; }
+.post-vote {
+    width: 72px; flex-shrink: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 2px; border-left: 1px solid #e5e5e5; font-size: 13px; font-weight: 600; color: #525252;
+}
+html.dark .post-vote { border-color: #262626; color: #d4d4d4; }
+.post-vote i { font-size: 10px; color: #737373; }
+
+.chip {
+    display: inline-flex; align-items: center; gap: 6px; padding: 2px 8px; border-radius: 6px;
+    border: 1px solid #d4d4d4; font-size: 12px; font-weight: 500; color: #404040; white-space: nowrap;
+}
+html.dark .chip { border-color: #333; color: #e5e5e5; }
+
+.avatar-fallback {
+    display: inline-grid; place-items: center; border-radius: 9999px; flex-shrink: 0;
+    background: #e5e5e5; color: #404040; font-size: 10px; font-weight: 700;
+}
+html.dark .avatar-fallback { background: #262626; color: #d4d4d4; }
+
+.side-title { font-size: 11px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: #737373; margin-bottom: 8px; padding: 0 10px; }
+.side-item {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%;
+    padding: 7px 10px; border-radius: 8px; font-size: 13px; font-weight: 500; color: #525252; text-align: left;
+    transition: background-color .15s, color .15s;
+}
+.side-item:hover { background: #f0f0f0; color: #0a0a0a; }
+.side-item.active { background: #e5e5e5; color: #0a0a0a; font-weight: 600; }
+html.dark .side-item { color: #a1a1a1; }
+html.dark .side-item:hover { background: #1a1a1a; color: #fafafa; }
+html.dark .side-item.active { background: #262626; color: #fafafa; }
+.side-count { font-size: 12px; color: #737373; }
+
+.detail-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 7px 0; font-size: 13px; }
+.detail-row > span:first-child { color: #737373; }
+.detail-row > :last-child { font-weight: 600; text-align: right; }
+
+.btn-primary {
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px; width: 100%;
+    padding: 8px 12px; border-radius: 8px; font-size: 13px; font-weight: 600;
+    background: #171717; color: #fafafa; border: 1px solid #171717; transition: opacity .15s;
+}
+.btn-primary:hover { opacity: .88; }
+.btn-primary:disabled { opacity: .6; cursor: not-allowed; }
+html.dark .btn-primary { background: #e5e5e5; color: #0a0a0a; border-color: #e5e5e5; }
+
+.field {
+    width: 100%; padding: 4px 8px; border-radius: 6px; font-size: 13px; font-weight: 600;
+    border: 1px solid #e5e5e5; background: #fff; max-width: 170px;
+}
+
+/* Conteúdo markdown (descrição da issue / comentários) */
+.prose-lite { font-size: 14px; line-height: 1.65; color: #262626; overflow-wrap: anywhere; }
+html.dark .prose-lite { color: #d4d4d4; }
+.prose-lite > * + * { margin-top: 10px; }
+.prose-lite h2, .prose-lite h3, .prose-lite h4, .prose-lite h5 { font-weight: 700; margin-top: 18px; color: #0a0a0a; }
+html.dark .prose-lite h2, html.dark .prose-lite h3, html.dark .prose-lite h4, html.dark .prose-lite h5 { color: #fafafa; }
+.prose-lite h2 { font-size: 18px; } .prose-lite h3 { font-size: 16px; } .prose-lite h4, .prose-lite h5 { font-size: 14px; }
+.prose-lite ul { list-style: disc; padding-left: 22px; } .prose-lite ol { list-style: decimal; padding-left: 22px; }
+.prose-lite a { color: #2563eb; text-decoration: underline; } html.dark .prose-lite a { color: #60a5fa; }
+.prose-lite code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12.5px; padding: 1px 5px; border-radius: 5px; background: #f0f0f0; }
+html.dark .prose-lite code { background: #1f1f1f; }
+.prose-lite pre { padding: 12px; border-radius: 8px; background: #f5f5f5; overflow-x: auto; border: 1px solid #e5e5e5; }
+html.dark .prose-lite pre { background: #111; border-color: #262626; }
+.prose-lite pre code { background: transparent; padding: 0; }
+.prose-lite blockquote { border-left: 3px solid #d4d4d4; padding-left: 12px; color: #737373; }
+html.dark .prose-lite blockquote { border-color: #404040; }
+
+/* Dependências bloqueadas */
+.chip.dep-blocked { border-color: #f87171; color: #dc2626; }
+html.dark .chip.dep-blocked { border-color: #7f1d1d; color: #fca5a5; }

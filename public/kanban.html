@@ -4,87 +4,83 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>GitHub Organizer - Kanban</title>
-    <script>
-        tailwind = {
-            config: {
-                darkMode: 'class'
-            }
-        }
-    </script>
     <script src="https://cdn.tailwindcss.com"></script>
+    <script src="/js/tailwind-config.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/sortablejs@latest/Sortable.min.js"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+    <link rel="stylesheet" href="/css/theme.css">
     <style>
-        html.dark {
-            color-scheme: dark;
+/* Estado vazio das colunas */
+        .kanban-col:empty::before {
+            content: "\f01c"; font-family: "Font Awesome 6 Free"; font-weight: 900;
+            display: block; margin: 40px auto 8px; width: 40px; height: 40px; line-height: 40px;
+            text-align: center; border-radius: 9999px; background: rgba(148,163,184,.15); color: #94a3b8;
         }
-        html.dark body {
-            background-color: #0b1120;
-            color: #f1f5f9;
+        .kanban-col:empty::after {
+            content: attr(data-empty); display: block; text-align: center; font-size: 12px; color: #94a3b8;
         }
-        html.dark input, html.dark select, html.dark textarea {
-            background-color: #1e293b;
-            color: #f8fafc;
-            border-color: #334155;
-        }
-    </style>
+        .kanban-card .chip { font-size: 10px; padding: 1px 6px; gap: 4px; }
+        .kanban-card:hover { box-shadow: 0 2px 8px rgba(0,0,0,.12); }
+</style>
 </head>
 <body class="bg-gray-100 dark:bg-gray-900 text-gray-800 dark:text-gray-100 font-sans h-screen flex flex-col overflow-hidden transition-colors duration-200">
     <!-- Navbar -->
-    <nav class="bg-blue-600 dark:bg-gray-800 text-white p-3 shadow-md flex-shrink-0 transition-colors">
-        <div class="container mx-auto flex flex-wrap justify-between items-center max-w-[99%] gap-3">
-            <div class="flex items-center space-x-2">
-                <span class="text-xl">🚀</span>
-                <span class="font-bold text-lg tracking-tight">GitHub Organizer</span>
+    <nav class="app-nav">
+        <div class="container mx-auto px-4 max-w-[99%] app-nav-top">
+            <div class="app-brand">
+                <span class="app-logo"><i class="fa-solid fa-rocket"></i></span>
+                <span>GitHub Organizer</span>
             </div>
-            <div class="flex flex-wrap items-center gap-3 text-sm">
-                <a href="/" class="hover:text-blue-200 dark:hover:text-blue-400 transition-colors" data-i18n="nav.list">Lista</a>
-                <a href="/kanban.html" class="font-bold underline decoration-2 underline-offset-4 text-white" data-i18n="nav.kanban">Kanban (Prioridades)</a>
-                <a href="/milestones.html" class="hover:text-blue-200 dark:hover:text-blue-400 transition-colors" data-i18n="nav.milestones">Metas</a>
-                <a href="/dashboard.html" class="hover:text-blue-200 dark:hover:text-blue-400 transition-colors" data-i18n="nav.dashboard">Dashboard Gestor</a>
-                <a href="/analytics.html" class="hover:text-blue-200 dark:hover:text-blue-400 transition-colors" data-i18n="nav.analytics">Gráficos & Métricas</a>
-
-                <!-- Botão de Configuração de IA -->
-                <button onclick="openAIConfigModal()" class="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-blue-700 dark:bg-gray-700 hover:bg-blue-800 dark:hover:bg-gray-600 text-white text-xs font-semibold shadow-xs transition-all focus:outline-none" data-i18n-title="nav.aiconfig.title" title="Configurar Servidor de IA & Chaves">
+            <div class="app-actions">
+                <button onclick="openAIConfigModal()" class="app-btn" data-i18n-title="nav.aiconfig.title" title="Configurar Servidor de IA & Chaves">
                     <span id="nav-ai-status-dot" class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
                     <i class="fa-solid fa-sliders"></i>
                     <span data-i18n="nav.aiconfig">Configuração IA</span>
                 </button>
-
-                <!-- Seletor de Idioma -->
-                <div id="i18n-switcher" class="flex items-center gap-1 text-xs font-bold px-2 py-1 rounded-lg bg-blue-700 dark:bg-gray-700"></div>
-
-                <!-- Toggle Dark Mode -->
-                <button id="theme-toggle" onclick="toggleDarkMode()" class="p-1.5 rounded-lg bg-blue-700 dark:bg-gray-700 hover:bg-blue-800 dark:hover:bg-gray-600 text-yellow-300 dark:text-yellow-400 transition-all text-xs focus:outline-none" data-i18n-title="nav.theme.title" title="Alternar Modo Escuro">
+                <div id="i18n-switcher" class="app-btn"></div>
+                <button id="theme-toggle" onclick="toggleDarkMode()" class="app-btn" data-i18n-title="nav.theme.title" title="Alternar Modo Escuro">
                     <i id="theme-icon" class="fa-solid fa-moon"></i>
                 </button>
             </div>
         </div>
+        <div class="container mx-auto px-4 max-w-[99%]">
+            <div class="app-tabs">
+            <a href="/" class="app-tab"><i class="fa-solid fa-list"></i><span data-i18n="nav.list">Lista</span></a>
+            <a href="/board.html" class="app-tab"><i class="fa-regular fa-lightbulb"></i><span data-i18n="nav.board">Board</span></a>
+            <a href="/status.html" class="app-tab"><i class="fa-solid fa-diagram-project"></i><span data-i18n="nav.project">Projeto</span></a>
+            <a href="/kanban.html" class="app-tab active"><i class="fa-solid fa-table-columns"></i><span data-i18n="nav.kanban">Kanban (Prioridades)</span></a>
+            <a href="/milestones.html" class="app-tab"><i class="fa-solid fa-flag"></i><span data-i18n="nav.milestones">Metas</span></a>
+            <a href="/dashboard.html" class="app-tab"><i class="fa-solid fa-gauge-high"></i><span data-i18n="nav.dashboard">Dashboard Gestor</span></a>
+            <a href="/analytics.html" class="app-tab"><i class="fa-solid fa-chart-line"></i><span data-i18n="nav.analytics">Gráficos & Métricas</span></a>
+            </div>
+        </div>
     </nav>
 
-    <!-- Barra de Ferramentas do Kanban -->
-    <div class="px-3 py-2 bg-white dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700 flex flex-wrap items-center justify-between gap-3 text-xs flex-shrink-0">
-        <div class="flex items-center gap-3">
-            <span class="text-gray-500 dark:text-gray-400 font-medium flex items-center gap-1.5">
-                <i class="fa-solid fa-arrow-down-short-wide text-blue-500"></i>
-                <span>
-                    <span data-i18n="kanban.toolbar.order.label">Ordem das Prioridades:</span>
-                    <strong data-i18n="kanban.toolbar.order.sequence">P0 (Crítica) &rarr; P1 &rarr; P2 &rarr; P3 (Baixa)</strong>
-                </span>
-            </span>
-            <span class="text-gray-300 dark:text-gray-600">|</span>
-            <label class="inline-flex items-center gap-1.5 cursor-pointer text-gray-700 dark:text-gray-300 font-semibold select-none">
+    <!-- Barra de Ferramentas do Kanban (estilo roadmap) -->
+    <div class="px-4 pt-4 pb-2 flex flex-wrap items-center justify-between gap-3 text-xs flex-shrink-0">
+        <div id="sort-tabs" class="inline-flex items-center p-1 gap-0.5 rounded-lg bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700">
+            <button type="button" data-sort="new" onclick="setSortMode('new')" class="sort-tab active"><i class="fa-regular fa-calendar"></i><span data-i18n="kanban.sort.new">Novos</span></button>
+            <button type="button" data-sort="old" onclick="setSortMode('old')" class="sort-tab" data-i18n-title="kanban.sort.old.title" title="Issues criadas há mais de 3 meses"><i class="fa-solid fa-clock-rotate-left"></i><span data-i18n="kanban.sort.old">Antigas >3 meses</span></button>
+            <button type="button" data-sort="top" onclick="setSortMode('top')" class="sort-tab" data-i18n-title="kanban.sort.top.title" title="Prioridades altas (P0/P1) ou bugs"><i class="fa-solid fa-arrow-trend-up"></i><span data-i18n="kanban.sort.top">Top</span></button>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+            <label class="inline-flex items-center gap-1.5 cursor-pointer text-gray-600 dark:text-gray-300 font-medium select-none">
                 <input type="checkbox" id="toggle-suggested-titles" onchange="toggleSuggestedTitlesView()" checked class="rounded border-gray-300 text-blue-600 focus:ring-blue-500">
                 <span data-i18n="kanban.toggle.suggestedtitles">Exibir Títulos Sugeridos (IA)</span>
             </label>
-        </div>
-
-        <div class="flex items-center gap-2">
-            <button onclick="syncSuggestedTitles()" id="btn-sync-titles" class="flex items-center gap-1.5 px-3 py-1 rounded-lg bg-indigo-50 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100 dark:hover:bg-indigo-900 border border-indigo-200 dark:border-indigo-800 font-semibold transition-all">
+            <button onclick="syncSuggestedTitles()" id="btn-sync-titles" class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-50 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100 dark:hover:bg-indigo-900 border border-indigo-200 dark:border-indigo-800 font-semibold transition-all">
                 <i id="sync-titles-icon" class="fa-solid fa-wand-magic-sparkles"></i>
                 <span data-i18n="kanban.sync.btn">Sincronizar Títulos IA</span>
             </button>
-            <span id="titles-sync-badge" class="text-[11px] text-gray-400 dark:text-gray-500 hidden sm:inline" data-i18n="kanban.sync.badge.default">Salvo localmente</span>
+            <span id="titles-sync-badge" class="text-[11px] text-gray-400 dark:text-gray-500 hidden md:inline" data-i18n="kanban.sync.badge.default">Salvo localmente</span>
+            <div class="relative">
+                <i class="fa-solid fa-magnifying-glass absolute left-3 top-2.5 text-gray-400 text-[11px]"></i>
+                <input type="text" id="search-all" oninput="filterCards()" data-i18n-ph="kanban.search.placeholder" placeholder="Buscar por título ou #..." class="w-56 pl-8 pr-3 py-1.5 text-xs bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg focus:outline-none focus:ring-1 focus:ring-blue-500">
+            </div>
         </div>
     </div>
 
@@ -97,91 +93,63 @@
             <span data-i18n="kanban.loading">Carregando quadro kanban...</span>
         </div>
 
-        <!-- Conteúdo do Kanban -->
-        <div id="kanban-wrapper" class="flex gap-3 w-full h-full overflow-hidden" style="display: none;">
+        <!-- Conteúdo do Kanban (estilo roadmap: colunas iguais lado a lado) -->
+        <div id="kanban-wrapper" class="flex gap-3 w-full h-full overflow-x-auto overflow-y-hidden" style="display: none;">
 
-            <!-- COLUNA DA ESQUERDA: Issues Sem Prioridade (Backlog) -->
-            <div class="w-80 sm:w-88 md:w-96 flex-shrink-0 bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 flex flex-col h-full overflow-hidden transition-colors">
-                <!-- Cabeçalho -->
-                <div class="p-3 border-b border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-700 flex-shrink-0">
-                    <div class="flex items-center justify-between mb-2">
-                        <div class="flex items-center gap-2">
-                            <span class="w-2.5 h-2.5 rounded-full bg-gray-400"></span>
-                            <h2 class="font-bold text-xs uppercase tracking-wider text-gray-700 dark:text-gray-300" data-i18n="kanban.backlog.title">
-                                Sem Prioridade
-                            </h2>
-                        </div>
-                        <span id="count-none" class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-gray-200 dark:bg-gray-600 text-gray-700 dark:text-gray-200">
-                            0
-                        </span>
-                    </div>
-                    <!-- Campo de busca rápida no backlog -->
-                    <div class="relative">
-                        <i class="fa-solid fa-magnifying-glass absolute left-2.5 top-2 text-gray-400 text-[10px]"></i>
-                        <input type="text" id="search-none" oninput="filterNoneCol()" data-i18n-ph="kanban.backlog.search.placeholder" placeholder="Buscar por título ou #..." class="w-full pl-7 pr-2 py-1 text-xs bg-white dark:bg-gray-600 dark:text-white border border-gray-200 dark:border-gray-500 rounded-md focus:outline-none focus:ring-1 focus:ring-blue-500">
-                    </div>
+            <!-- Coluna: Sem Prioridade -->
+            <div class="roadmap-col flex flex-col h-full min-w-[250px] flex-1 rounded-xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 overflow-hidden transition-colors">
+                <div class="px-3 py-2.5 flex items-center justify-between flex-shrink-0 border-b border-gray-100 dark:border-gray-700">
+                    <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[11px] font-semibold bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300">
+                        <i class="fa-solid fa-inbox text-[10px]"></i>
+                        <span data-i18n="kanban.backlog.title">Sem Prioridade</span>
+                    </span>
+                    <span id="count-none" class="min-w-[26px] text-center text-[11px] font-semibold px-1.5 py-0.5 rounded-md border border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-300">0</span>
                 </div>
-
-                <!-- Área Drop Sem Prioridade -->
-                <div id="col-none" data-priority="none" class="flex-1 p-2 kanban-col overflow-y-auto space-y-1.5">
-                    <!-- Cards inseridos via JS -->
-                </div>
+                <div id="col-none" data-priority="none" class="flex-1 p-2 kanban-col overflow-y-auto space-y-2"></div>
             </div>
-
-            <!-- ÁREA DA DIREITA: Categorias de Prioridade na ORDEM ASCENDENTE (P0 -> P1 -> P2 -> P3) -->
-            <div class="flex-1 flex flex-col min-w-0 h-full overflow-hidden">
-                <!-- Grid das 4 Colunas de Prioridade: P0 -> P1 -> P2 -> P3 -->
-                <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-2.5 flex-1 overflow-hidden h-full">
-
-                    <!-- 1. P0 - Critical (Mais Urgente / Alta) -->
-                    <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-300 dark:border-gray-700 flex flex-col h-full overflow-hidden">
-                        <div class="p-2.5 bg-gray-900 dark:bg-gray-950 text-white flex justify-between items-center flex-shrink-0">
-                            <span class="font-bold text-xs uppercase tracking-wider text-gray-100 flex items-center gap-1.5">
-                                <span class="w-2 h-2 rounded-full bg-red-500 animate-pulse"></span>
-                                <span data-i18n="priority.p0">P0 - Critical</span>
-                            </span>
-                            <span id="count-p0" class="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-gray-700 text-gray-200">0</span>
-                        </div>
-                        <div id="col-p0" data-priority="priority:p0-critical" class="flex-1 p-2 kanban-col overflow-y-auto space-y-1.5 bg-gray-50/50 dark:bg-gray-900/60"></div>
-                    </div>
-
-                    <!-- 2. P1 - High -->
-                    <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-red-200 dark:border-red-900/50 flex flex-col h-full overflow-hidden">
-                        <div class="p-2.5 bg-red-50 dark:bg-red-950/60 border-b border-red-100 dark:border-red-900/50 flex justify-between items-center flex-shrink-0">
-                            <span class="font-bold text-xs uppercase tracking-wider text-red-800 dark:text-red-300 flex items-center gap-1.5">
-                                <span class="w-2 h-2 rounded-full bg-red-500"></span>
-                                <span data-i18n="priority.p1">P1 - High</span>
-                            </span>
-                            <span id="count-p1" class="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-red-100 dark:bg-red-900 text-red-700 dark:text-red-300">0</span>
-                        </div>
-                        <div id="col-p1" data-priority="priority:p1-high" class="flex-1 p-2 kanban-col overflow-y-auto space-y-1.5"></div>
-                    </div>
-
-                    <!-- 3. P2 - Medium -->
-                    <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-yellow-200 dark:border-yellow-900/50 flex flex-col h-full overflow-hidden">
-                        <div class="p-2.5 bg-yellow-50 dark:bg-yellow-950/60 border-b border-yellow-100 dark:border-yellow-900/50 flex justify-between items-center flex-shrink-0">
-                            <span class="font-bold text-xs uppercase tracking-wider text-yellow-800 dark:text-yellow-300 flex items-center gap-1.5">
-                                <span class="w-2 h-2 rounded-full bg-yellow-500"></span>
-                                <span data-i18n="priority.p2">P2 - Medium</span>
-                            </span>
-                            <span id="count-p2" class="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-yellow-100 dark:bg-yellow-900 text-yellow-700 dark:text-yellow-300">0</span>
-                        </div>
-                        <div id="col-p2" data-priority="priority:p2-medium" class="flex-1 p-2 kanban-col overflow-y-auto space-y-1.5"></div>
-                    </div>
-
-                    <!-- 4. P3 - Low -->
-                    <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-green-200 dark:border-green-900/50 flex flex-col h-full overflow-hidden">
-                        <div class="p-2.5 bg-green-50 dark:bg-green-950/60 border-b border-green-100 dark:border-green-900/50 flex justify-between items-center flex-shrink-0">
-                            <span class="font-bold text-xs uppercase tracking-wider text-green-800 dark:text-green-300 flex items-center gap-1.5">
-                                <span class="w-2 h-2 rounded-full bg-green-500"></span>
-                                <span data-i18n="priority.p3">P3 - Low</span>
-                            </span>
-                            <span id="count-p3" class="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-green-100 dark:bg-green-900 text-green-700 dark:text-green-300">0</span>
-                        </div>
-                        <div id="col-p3" data-priority="priority:p3-low" class="flex-1 p-2 kanban-col overflow-y-auto space-y-1.5"></div>
-                    </div>
-
+            <!-- Coluna: P0 - Critical -->
+            <div class="roadmap-col flex flex-col h-full min-w-[250px] flex-1 rounded-xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 overflow-hidden transition-colors">
+                <div class="px-3 py-2.5 flex items-center justify-between flex-shrink-0 border-b border-gray-100 dark:border-gray-700">
+                    <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[11px] font-semibold bg-red-100 dark:bg-red-950 text-red-700 dark:text-red-300">
+                        <i class="fa-solid fa-fire text-[10px]"></i>
+                        <span data-i18n="priority.p0">P0 - Critical</span>
+                    </span>
+                    <span id="count-p0" class="min-w-[26px] text-center text-[11px] font-semibold px-1.5 py-0.5 rounded-md border border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-300">0</span>
                 </div>
+                <div id="col-p0" data-priority="priority:p0-critical" class="flex-1 p-2 kanban-col overflow-y-auto space-y-2"></div>
+            </div>
+            <!-- Coluna: P1 - High -->
+            <div class="roadmap-col flex flex-col h-full min-w-[250px] flex-1 rounded-xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 overflow-hidden transition-colors">
+                <div class="px-3 py-2.5 flex items-center justify-between flex-shrink-0 border-b border-gray-100 dark:border-gray-700">
+                    <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[11px] font-semibold bg-orange-100 dark:bg-orange-950 text-orange-700 dark:text-orange-300">
+                        <i class="fa-solid fa-arrow-up text-[10px]"></i>
+                        <span data-i18n="priority.p1">P1 - High</span>
+                    </span>
+                    <span id="count-p1" class="min-w-[26px] text-center text-[11px] font-semibold px-1.5 py-0.5 rounded-md border border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-300">0</span>
+                </div>
+                <div id="col-p1" data-priority="priority:p1-high" class="flex-1 p-2 kanban-col overflow-y-auto space-y-2"></div>
+            </div>
+            <!-- Coluna: P2 - Medium -->
+            <div class="roadmap-col flex flex-col h-full min-w-[250px] flex-1 rounded-xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 overflow-hidden transition-colors">
+                <div class="px-3 py-2.5 flex items-center justify-between flex-shrink-0 border-b border-gray-100 dark:border-gray-700">
+                    <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[11px] font-semibold bg-yellow-100 dark:bg-yellow-950 text-yellow-700 dark:text-yellow-300">
+                        <i class="fa-solid fa-equals text-[10px]"></i>
+                        <span data-i18n="priority.p2">P2 - Medium</span>
+                    </span>
+                    <span id="count-p2" class="min-w-[26px] text-center text-[11px] font-semibold px-1.5 py-0.5 rounded-md border border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-300">0</span>
+                </div>
+                <div id="col-p2" data-priority="priority:p2-medium" class="flex-1 p-2 kanban-col overflow-y-auto space-y-2"></div>
+            </div>
+            <!-- Coluna: P3 - Low -->
+            <div class="roadmap-col flex flex-col h-full min-w-[250px] flex-1 rounded-xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 overflow-hidden transition-colors">
+                <div class="px-3 py-2.5 flex items-center justify-between flex-shrink-0 border-b border-gray-100 dark:border-gray-700">
+                    <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[11px] font-semibold bg-green-100 dark:bg-green-950 text-green-700 dark:text-green-300">
+                        <i class="fa-solid fa-arrow-down text-[10px]"></i>
+                        <span data-i18n="priority.p3">P3 - Low</span>
+                    </span>
+                    <span id="count-p3" class="min-w-[26px] text-center text-[11px] font-semibold px-1.5 py-0.5 rounded-md border border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-300">0</span>
+                </div>
+                <div id="col-p3" data-priority="priority:p3-low" class="flex-1 p-2 kanban-col overflow-y-auto space-y-2"></div>
             </div>
 
         </div>
@@ -608,6 +576,7 @@
         window.PAGE_I18N = {
             pt: {
                 'nav.list': 'Lista',
+                'nav.board': 'Board', 'nav.project': 'Projeto',
                 'nav.kanban': 'Kanban (Prioridades)',
                 'nav.milestones': 'Metas',
                 'nav.dashboard': 'Dashboard Gestor',
@@ -615,8 +584,6 @@
                 'nav.aiconfig': 'Configuração IA',
                 'nav.aiconfig.title': 'Configurar Servidor de IA & Chaves',
                 'nav.theme.title': 'Alternar Modo Escuro',
-                'kanban.toolbar.order.label': 'Ordem das Prioridades:',
-                'kanban.toolbar.order.sequence': 'P0 (Crítica) → P1 → P2 → P3 (Baixa)',
                 'kanban.toggle.suggestedtitles': 'Exibir Títulos Sugeridos (IA)',
                 'kanban.sync.btn': 'Sincronizar Títulos IA',
                 'kanban.sync.badge.default': 'Salvo localmente',
@@ -625,7 +592,16 @@
                 'kanban.sync.badge.fail': 'Falha ao sincronizar',
                 'kanban.sync.badge.connerror': 'Erro de conexão',
                 'kanban.backlog.title': 'Sem Prioridade',
-                'kanban.backlog.search.placeholder': 'Buscar por título ou #...',
+                'kanban.search.placeholder': 'Buscar por título ou #...',
+                'kanban.sort.new': 'Novos',
+                'kanban.sort.old': 'Antigas >3 meses',
+                'kanban.sort.old.title': 'Issues criadas há mais de 3 meses',
+                'kanban.sort.top': 'Top',
+                'kanban.sort.top.title': 'Prioridades altas (P0/P1) ou bugs',
+                'kanban.card.blockedBy': 'Bloqueada por',
+                'kanban.card.blocking': 'Bloqueando',
+                'kanban.col.empty': 'Nenhuma issue aqui',
+                'kanban.card.comments.tooltip': 'Comentários',
                 'kanban.loading': 'Carregando quadro kanban...',
                 'kanban.loading.error': 'Erro ao carregar issues.',
                 'kanban.card.ai.title.tooltip': 'Título otimizado pela IA',
@@ -753,6 +729,7 @@
             },
             en: {
                 'nav.list': 'List',
+                'nav.board': 'Board', 'nav.project': 'Project',
                 'nav.kanban': 'Kanban (Priorities)',
                 'nav.milestones': 'Milestones',
                 'nav.dashboard': 'Manager Dashboard',
@@ -760,8 +737,6 @@
                 'nav.aiconfig': 'AI Settings',
                 'nav.aiconfig.title': 'Configure AI Server & Keys',
                 'nav.theme.title': 'Toggle Dark Mode',
-                'kanban.toolbar.order.label': 'Priority Order:',
-                'kanban.toolbar.order.sequence': 'P0 (Critical) → P1 → P2 → P3 (Low)',
                 'kanban.toggle.suggestedtitles': 'Show Suggested Titles (AI)',
                 'kanban.sync.btn': 'Sync AI Titles',
                 'kanban.sync.badge.default': 'Saved locally',
@@ -770,7 +745,16 @@
                 'kanban.sync.badge.fail': 'Failed to sync',
                 'kanban.sync.badge.connerror': 'Connection error',
                 'kanban.backlog.title': 'No Priority',
-                'kanban.backlog.search.placeholder': 'Search by title or #...',
+                'kanban.search.placeholder': 'Search by title or #...',
+                'kanban.sort.new': 'New',
+                'kanban.sort.old': 'Older than 3 months',
+                'kanban.sort.old.title': 'Issues created more than 3 months ago',
+                'kanban.sort.top': 'Top',
+                'kanban.sort.top.title': 'High priorities (P0/P1) or bugs',
+                'kanban.card.blockedBy': 'Blocked by',
+                'kanban.card.blocking': 'Blocking',
+                'kanban.col.empty': 'No issues here',
+                'kanban.card.comments.tooltip': 'Comments',
                 'kanban.loading': 'Loading kanban board...',
                 'kanban.loading.error': 'Error loading issues.',
                 'kanban.card.ai.title.tooltip': 'Title optimized by AI',
@@ -899,6 +883,7 @@
         };
     </script>
     <script src="/js/i18n.js"></script>
+    <script src="/js/app-common.js"></script>
     <script>
         // Tema Dark/Light Seguro
         function initTheme() {
@@ -923,7 +908,7 @@
         I18N.init();
         document.addEventListener('i18nchange', () => {
             renderKanbanBoard();
-            filterNoneCol();
+            filterCards();
         });
 
         // Estado Global
@@ -932,6 +917,8 @@
         let labelTranslationsMap = {};
         let suggestedTitlesMap = {};
         let showSuggestedTitles = true;
+        let sortMode = 'new';
+        let issueMeta = {};
         let activeModalIssueNumber = null;
         let selectedAIProvider = 'ollama';
 
@@ -986,6 +973,7 @@
 
                 initSortable();
                 checkAIStatusInNav();
+                loadIssueMeta();
             } catch (error) {
                 console.error(error);
                 document.getElementById('loading').innerText = I18N.t('kanban.loading.error');
@@ -998,7 +986,9 @@
 
             let countNone = 0, countP3 = 0, countP2 = 0, countP1 = 0, countP0 = 0;
 
-            allIssuesData.forEach(issue => {
+            document.querySelectorAll('.kanban-col').forEach(el => el.dataset.empty = I18N.t('kanban.col.empty'));
+
+            getSortedIssues().forEach(issue => {
                 const labels = issue.labels || [];
                 let currentPriority = 'none';
                 const pLabel = labels.find(l => (typeof l === 'string' ? l : l.name).startsWith('priority:'));
@@ -1012,41 +1002,43 @@
                 else if (currentPriority === 'priority:p3-low') { targetCol = document.getElementById('col-p3'); countP3++; }
                 else { countNone++; }
 
-                const typeLabel = labels.find(l => (typeof l === 'string' ? l : l.name).startsWith('type:'));
-                const typeStr = typeLabel ? (typeof typeLabel === 'string' ? typeLabel : typeLabel.name).replace('type:', '') : '';
 
                 // Título a exibir (IA vs Original)
                 const cachedTitleObj = suggestedTitlesMap[String(issue.number)];
                 const hasSuggested = cachedTitleObj && cachedTitleObj.suggestedTitle;
                 const displayTitle = (showSuggestedTitles && hasSuggested) ? cachedTitleObj.suggestedTitle : issue.title;
 
+                const commentsCount = issue.comments || 0;
+                const meta = issueMeta[issue.number];
+                const st = App.statusOf(meta, labels, labelTranslationsMap);
+                const deps = App.depBadgesHtml(meta, { blockedBy: I18N.t('kanban.card.blockedBy'), blocking: I18N.t('kanban.card.blocking') });
+                // todas as labels, exceto a de prioridade (já indicada pela coluna)
+                const labelChips = labels.filter(l => !App.labelName(l).startsWith('priority:')).map(l => App.labelChipHtml(l, labelTranslationsMap)).join('');
+
                 const card = document.createElement('div');
-                card.className = 'kanban-card bg-white dark:bg-gray-800 p-2 rounded-lg shadow-2xs border border-gray-200 dark:border-gray-700 hover:border-blue-400 dark:hover:border-blue-500 cursor-pointer transition-all hover:shadow-xs group select-none ' +
-                    (typeStr === 'bug' ? 'border-l-3 border-l-red-500' : 'border-l-3 border-l-blue-500');
+                card.className = 'kanban-card bg-white dark:bg-gray-800 p-3 rounded-lg border border-gray-200 dark:border-gray-700 hover:border-blue-400 dark:hover:border-blue-500 cursor-pointer transition-all group select-none';
                 card.dataset.id = issue.number;
-                card.dataset.search = `${issue.number} ${issue.title} ${displayTitle}`.toLowerCase();
+                card.dataset.search = `${issue.number} ${issue.title} ${displayTitle} ${labels.map(App.labelName).join(' ')} ${st ? st.text : ''}`.toLowerCase();
 
                 const milestoneTitle = issue.milestone ? issue.milestone.title : '';
 
-                const rawTypeStr = typeLabel ? (typeof typeLabel === 'string' ? typeLabel : typeLabel.name) : '';
-                const transType = labelTranslationsMap[rawTypeStr];
-                const typeDisplay = transType ? transType.name : (typeStr ? typeStr.toUpperCase() : '');
-
                 card.innerHTML = `
-                    <div class="flex items-center justify-between gap-1 mb-1 pointer-events-none">
-                        <div class="flex items-center gap-1.5 overflow-hidden">
-                            <span class="font-mono text-[11px] font-bold text-blue-600 dark:text-blue-400">#${issue.number}</span>
-                            ${typeDisplay ? `<span class="text-[9px] px-1.5 py-0.2 rounded font-bold bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-200 truncate max-w-[110px]" title="${escapeHtml(transType?.description || typeDisplay)}">${escapeHtml(typeDisplay)}</span>` : ''}
-                            ${(showSuggestedTitles && hasSuggested) ? `<span class="text-[9px] px-1 py-0.2 rounded bg-purple-100 dark:bg-purple-900/60 text-purple-700 dark:text-purple-300 font-bold" title="${I18N.t('kanban.card.ai.title.tooltip')}"><i class="fa-solid fa-wand-magic-sparkles text-[8px]"></i> IA</span>` : ''}
+                    <div class="flex items-center justify-between gap-2 mb-1 pointer-events-none">
+                        <div class="flex items-center gap-2 min-w-0">
+                            <span class="font-mono text-[11px] text-gray-400 dark:text-gray-500">#${issue.number}</span>
+                            ${App.statusHtml(st)}
                         </div>
-                        <div class="flex items-center gap-1 flex-shrink-0">
-                            ${milestoneTitle ? `<span class="text-[9px] px-1.5 py-0.2 rounded bg-indigo-50 dark:bg-indigo-950 text-indigo-600 dark:text-indigo-300 font-semibold truncate max-w-[85px]" title="${escapeHtml(I18N.t('kanban.card.milestone.tooltip', { title: milestoneTitle }))}"><i class="fa-solid fa-flag text-[8px] mr-0.5"></i>${escapeHtml(milestoneTitle)}</span>` : ''}
-                            <i class="fa-solid fa-circle-info text-[10px] text-gray-300 dark:text-gray-600 group-hover:text-blue-500 transition-colors" title="${I18N.t('kanban.card.info.tooltip')}"></i>
-                        </div>
+                        ${commentsCount > 0 ? `<span class="inline-flex items-center gap-1 text-[11px] text-gray-500 dark:text-gray-400" title="${I18N.t('kanban.card.comments.tooltip')}"><i class="fa-regular fa-comment text-[10px]"></i>${commentsCount}</span>` : ''}
                     </div>
-                    <p class="text-[11px] font-semibold text-gray-800 dark:text-gray-200 leading-tight line-clamp-2 pointer-events-none" title="${escapeHtml(issue.title)}">
+                    <p class="text-[13px] font-semibold text-gray-900 dark:text-gray-100 leading-snug line-clamp-3 pointer-events-none" title="${escapeHtml(issue.title)}">
                         ${escapeHtml(displayTitle)}
                     </p>
+                    ${((showSuggestedTitles && hasSuggested) || milestoneTitle) ? `
+                    <div class="mt-1.5 flex items-center gap-1.5 flex-wrap pointer-events-none">
+                        ${(showSuggestedTitles && hasSuggested) ? `<span class="text-[10px] px-1.5 py-0.5 rounded bg-purple-100 dark:bg-purple-900/60 text-purple-700 dark:text-purple-300 font-bold" title="${I18N.t('kanban.card.ai.title.tooltip')}"><i class="fa-solid fa-wand-magic-sparkles text-[9px]"></i> IA</span>` : ''}
+                        ${milestoneTitle ? `<span class="text-[10px] px-1.5 py-0.5 rounded bg-indigo-50 dark:bg-indigo-950 text-indigo-600 dark:text-indigo-300 font-semibold truncate max-w-[140px]" title="${escapeHtml(I18N.t('kanban.card.milestone.tooltip', { title: milestoneTitle }))}"><i class="fa-solid fa-flag text-[9px] mr-0.5"></i>${escapeHtml(milestoneTitle)}</span>` : ''}
+                    </div>` : ''}
+                    ${(deps || labelChips) ? `<div class="mt-2 flex flex-wrap gap-1 pointer-events-none">${deps}${labelChips}</div>` : ''}
                     <div class="mt-1 text-[10px] text-gray-400 update-status pointer-events-none"></div>
                 `;
 
@@ -1063,6 +1055,7 @@
             document.getElementById('count-p2').innerText = countP2;
             document.getElementById('count-p1').innerText = countP1;
             document.getElementById('count-p0').innerText = countP0;
+            filterCards();
         }
 
         function toggleSuggestedTitlesView() {
@@ -1161,21 +1154,47 @@
             }
         }
 
-        function filterNoneCol() {
-            const query = (document.getElementById('search-none').value || '').trim().toLowerCase();
-            const col = document.getElementById('col-none');
-            const cards = col.querySelectorAll('.kanban-card');
-            let visible = 0;
-            cards.forEach(c => {
-                const text = c.dataset.search || '';
-                if (!query || text.includes(query)) {
-                    c.style.display = '';
-                    visible++;
-                } else {
-                    c.style.display = 'none';
-                }
+        function getSortedIssues() {
+            const ts = d => new Date(d || 0).getTime();
+            const prio = i => App.priorityOf(i.labels);
+            const isBug = i => { const t = App.typeOf(i.labels); return !!t && t.slug === 'bug'; };
+            const RANK = { p0: 0, p1: 1, p2: 2, p3: 3, none: 4 };
+            let list = [...allIssuesData];
+            if (sortMode === 'old') {
+                const cutoff = new Date(); cutoff.setMonth(cutoff.getMonth() - 3);
+                list = list.filter(i => ts(i.created_at) < cutoff.getTime()).sort((x, y) => ts(x.created_at) - ts(y.created_at));
+            } else if (sortMode === 'top') {
+                list = list.filter(i => ['p0', 'p1'].includes(prio(i)) || isBug(i))
+                    .sort((x, y) => (RANK[prio(x)] - RANK[prio(y)]) || (Number(isBug(y)) - Number(isBug(x))) || (ts(y.created_at) - ts(x.created_at)));
+            } else {
+                list.sort((x, y) => ts(y.created_at) - ts(x.created_at));
+            }
+            return list;
+        }
+
+        // Status do projeto + dependências (consulta mais lenta: carrega após o quadro)
+        async function loadIssueMeta() {
+            try {
+                const res = await fetch('/api/issues-meta');
+                if (!res.ok) return;
+                issueMeta = (await res.json()).meta || {};
+                renderKanbanBoard();
+            } catch (e) { console.error(e); }
+        }
+
+        function setSortMode(mode) {
+            sortMode = mode;
+            document.querySelectorAll('#sort-tabs .sort-tab').forEach(btn => btn.classList.toggle('active', btn.dataset.sort === mode));
+            renderKanbanBoard();
+        }
+
+        function filterCards() {
+            const input = document.getElementById('search-all');
+            const query = (input ? input.value : '').trim().toLowerCase();
+            document.querySelectorAll('.kanban-card').forEach(c => {
+                c.style.display = (!query || (c.dataset.search || '').includes(query)) ? '' : 'none';
             });
-            document.getElementById('count-none').innerText = visible;
+            updateCounters();
         }
 
         function initSortable() {
@@ -1228,127 +1247,16 @@
         }
 
         function updateCounters() {
-            document.getElementById('count-none').innerText = document.getElementById('col-none').children.length;
-            document.getElementById('count-p0').innerText = document.getElementById('col-p0').children.length;
-            document.getElementById('count-p1').innerText = document.getElementById('col-p1').children.length;
-            document.getElementById('count-p2').innerText = document.getElementById('col-p2').children.length;
-            document.getElementById('count-p3').innerText = document.getElementById('col-p3').children.length;
+            ['none', 'p0', 'p1', 'p2', 'p3'].forEach(k => {
+                const visible = [...document.getElementById('col-' + k).children].filter(c => c.style.display !== 'none').length;
+                document.getElementById('count-' + k).innerText = visible;
+            });
         }
 
         // Modal de Detalhes da Issue
-        async function openIssueModal(issueNumber) {
-            activeModalIssueNumber = issueNumber;
-            const modal = document.getElementById('issue-modal');
-            const aiLoading = document.getElementById('modal-ai-loading');
-            const aiSummary = document.getElementById('modal-ai-summary');
-            const bodyContainer = document.getElementById('modal-body-container');
-
-            modal.style.display = 'flex';
-            aiLoading.style.display = 'flex';
-            aiSummary.style.display = 'none';
-
-            // Por padrão, a descrição original inicia RECOLHIDA conforme solicitado
-            bodyContainer.style.display = 'none';
-            const accIcon = document.getElementById('accordion-icon');
-            if (accIcon) accIcon.className = 'fa-solid fa-chevron-down text-xs';
-            const accLabel = document.getElementById('accordion-label');
-            if (accLabel) accLabel.innerText = I18N.t('issuemodal.body.expand');
-
-            const issueObj = allIssuesData.find(i => i.number == issueNumber);
-            if (issueObj) {
-                document.getElementById('modal-number').innerText = `#${issueObj.number}`;
-                document.getElementById('modal-title').innerText = issueObj.title;
-                document.getElementById('modal-github-link').href = issueObj.html_url;
-
-                bodyContainer.innerText = issueObj.body ? issueObj.body.trim() : I18N.t('issuemodal.body.none');
-
-                const priorityLabel = (issueObj.labels || []).find(l => (typeof l === 'string' ? l : l.name).startsWith('priority:'));
-                const pVal = priorityLabel ? (typeof priorityLabel === 'string' ? priorityLabel : priorityLabel.name) : 'none';
-                const pill = document.getElementById('modal-priority-pill');
-                pill.innerText = pVal.replace('priority:', '').toUpperCase();
-                pill.className = `text-[10px] font-bold px-2 py-0.5 rounded ${getPriorityPillClass(pVal)}`;
-
-                const mPill = document.getElementById('modal-milestone-pill');
-                if (issueObj.milestone) {
-                    mPill.innerText = `🏁 ${issueObj.milestone.title}`;
-                    mPill.style.display = 'inline-block';
-                } else {
-                    mPill.style.display = 'none';
-                }
-
-                // Direcionamento da Demanda: Popular Select de Metas (Milestones)
-                const msSelect = document.getElementById('modal-select-milestone');
-                if (msSelect) {
-                    msSelect.innerHTML = `<option value="null">${I18N.t('issuemodal.milestone.none')}</option>`;
-                    allMilestonesData.forEach(m => {
-                        const opt = document.createElement('option');
-                        opt.value = String(m.number);
-                        opt.innerText = m.title;
-                        msSelect.appendChild(opt);
-                    });
-                    msSelect.value = issueObj.milestone ? String(issueObj.milestone.number) : 'null';
-                }
-
-                // Direcionamento da Demanda: Selecionar Prioridade
-                const pSelect = document.getElementById('modal-select-priority');
-                if (pSelect) {
-                    pSelect.value = pVal;
-                }
-
-                // Labels Traduzidas e Explicadas em Linguagem Simples
-                const labelsBox = document.getElementById('modal-labels');
-                const rawLabels = issueObj.labels || [];
-                if (rawLabels.length === 0) {
-                    labelsBox.innerHTML = `<span class="text-xs text-gray-400">${I18N.t('issuemodal.labels.none')}</span>`;
-                } else {
-                    labelsBox.innerHTML = rawLabels.map(l => {
-                        const rawName = typeof l === 'string' ? l : l.name;
-                        const trans = labelTranslationsMap[rawName];
-                        if (trans) {
-                            return `
-                                <div class="flex items-start gap-2.5 p-2 rounded-lg bg-white dark:bg-gray-800/80 border border-gray-200 dark:border-gray-700 shadow-2xs">
-                                    <span class="inline-flex items-center gap-1.5 text-[11px] font-bold px-2.5 py-0.5 rounded-full border flex-shrink-0" style="background-color: #${trans.color}15; color: #${trans.color}; border-color: #${trans.color}40;">
-                                        <i class="fa-solid ${trans.icon || 'fa-tag'} text-[10px]"></i>
-                                        <span>${escapeHtml(trans.name)}</span>
-                                    </span>
-                                    <div class="text-[11px] text-gray-600 dark:text-gray-300 leading-snug">
-                                        ${escapeHtml(trans.description)}
-                                    </div>
-                                </div>
-                            `;
-                        } else {
-                            const lColor = (typeof l === 'object' && l.color) ? l.color : '64748b';
-                            return `
-                                <div class="flex items-center gap-2 p-1.5 rounded-lg bg-white dark:bg-gray-800/80 border border-gray-200 dark:border-gray-700">
-                                    <span class="inline-block text-[11px] font-semibold px-2 py-0.5 rounded-full border" style="background-color: #${lColor}20; color: #${lColor}; border-color: #${lColor}40;">
-                                        ${escapeHtml(rawName)}
-                                    </span>
-                                </div>
-                            `;
-                        }
-                    }).join('');
-                }
-            }
-
-            try {
-                const res = await fetch(`/api/issues/${issueNumber}/explain`);
-                if (!res.ok) throw new Error('Falha ao obter explicação: ' + res.statusText);
-                const data = await res.json();
-
-                aiSummary.innerText = data.summary;
-
-                const resolvedBody = data.body || data.issue?.body || (issueObj && issueObj.body) || '';
-                bodyContainer.innerText = resolvedBody ? resolvedBody.trim() : I18N.t('issuemodal.body.none');
-
-                aiLoading.style.display = 'none';
-                aiSummary.style.display = 'block';
-
-            } catch (err) {
-                console.error(err);
-                aiLoading.style.display = 'none';
-                aiSummary.style.display = 'block';
-                aiSummary.innerText = I18N.t('js.ai.summary.error');
-            }
+        // As issues agora abrem na página dedicada (estilo post), não mais em modal
+        function openIssueModal(issueNumber) {
+            window.location.href = '/issue.html?number=' + encodeURIComponent(issueNumber);
         }
 
         async function updateModalMilestone(newMilestone) {
