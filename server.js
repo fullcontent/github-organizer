@@ -18,7 +18,17 @@ app.use(express.static(path.join(__dirname, 'public')));
 app.use((req, res, next) => {
     const clientToken = (req.headers['x-github-token'] || req.query.gh_token || '').toString().trim();
     const clientRepo = (req.headers['x-github-repo'] || req.query.gh_repo || '').toString().trim();
-    requestContext.run({ token: clientToken, repo: clientRepo }, next);
+    // Config de IA enviada pelo navegador (base64 de JSON UTF-8). Em serverless (Vercel) o disco é efêmero,
+    // então o navegador é a fonte persistente e reenvia a config a cada requisição.
+    let clientAI = null;
+    const rawAI = (req.headers['x-ai-config'] || '').toString().trim();
+    if (rawAI) {
+        try {
+            const parsed = JSON.parse(Buffer.from(rawAI, 'base64').toString('utf8'));
+            if (parsed && typeof parsed === 'object') clientAI = parsed;
+        } catch (e) { /* header inválido: ignora e usa a config do servidor */ }
+    }
+    requestContext.run({ token: clientToken, repo: clientRepo, aiConfig: clientAI }, next);
 });
 
 // Diretório local para persistência de dados e cache (suporte seguro ao Vercel Serverless /tmp)
@@ -87,7 +97,27 @@ function saveJsonFile(file, data) {
 // -------------------------------------------------------------
 // CONFIGURAÇÃO DINÂMICA DE IA
 // -------------------------------------------------------------
+function mergeAIConfig(base, incoming) {
+    const inc = incoming || {};
+    return {
+        ...base,
+        enabled: inc.enabled !== undefined ? inc.enabled : base.enabled,
+        provider: inc.provider || base.provider,
+        ollama: { ...(base.ollama || {}), ...(inc.ollama || {}) },
+        gemini: { ...(base.gemini || {}), ...(inc.gemini || {}) },
+        opencode: { ...(base.opencode || {}), ...(inc.opencode || {}) },
+        prompts: { ...(base.prompts || {}), ...(inc.prompts || {}) }
+    };
+}
+
 function getAIConfig() {
+    const base = getServerAIConfig();
+    const store = requestContext.getStore();
+    // A config salva no navegador tem prioridade sobre a do servidor (arquivo/variáveis de ambiente)
+    return store && store.aiConfig ? mergeAIConfig(base, store.aiConfig) : base;
+}
+
+function getServerAIConfig() {
     let saved = loadJsonFile(AI_CONFIG_FILE, null);
     if (!saved) {
         saved = {
