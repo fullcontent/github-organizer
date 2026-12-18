@@ -31,8 +31,35 @@ app.use((req, res, next) => {
     requestContext.run({ token: clientToken, repo: clientRepo, aiConfig: clientAI }, next);
 });
 
+// Link público: sem token do GitHub do próprio visitante, nenhuma rota de dados responde
+app.use('/api', (req, res, next) => {
+    if (!IS_HOSTED) return next();
+    if (req.path === '/github/test' || req.path === '/github/config') return next();
+    const store = requestContext.getStore();
+    if (store && store.token) return next();
+    res.status(401).json({ error: 'Informe o seu token do GitHub em Configuração (ícone de ajustes) para usar o sistema.', code: 'token_required' });
+});
+
 // Diretório local para persistência de dados e cache (suporte seguro ao Vercel Serverless /tmp)
-const DATA_DIR = process.env.VERCEL ? path.join('/tmp', 'data') : path.join(__dirname, 'data');
+const IS_HOSTED = Boolean(process.env.VERCEL);
+const DATA_DIR = IS_HOSTED ? path.join('/tmp', 'data') : path.join(__dirname, 'data');
+// Em hospedagem pública (Vercel) segredos de ambiente (chaves de LLM) NÃO são usados: cada visitante usa só as próprias credenciais
+const SECRET_ENV = IS_HOSTED ? {} : process.env;
+
+// Identificador do visitante (hash do token do GitHub enviado por ele). Isola dados e caches entre pessoas.
+function tenantId() {
+    const store = requestContext.getStore();
+    const t = store && store.token;
+    return t ? crypto.createHash('sha256').update(String(t)).digest('hex').slice(0, 16) : 'anon';
+}
+
+// Caminho de um arquivo de dados. Local: data/. Hospedado: pasta separada por visitante.
+function dataFile(name) {
+    if (!IS_HOSTED) return path.join(DATA_DIR, name);
+    const dir = path.join(DATA_DIR, tenantId());
+    try { fs.mkdirSync(dir, { recursive: true }); } catch (e) { /* ignora */ }
+    return path.join(dir, name);
+}
 try {
     if (!fs.existsSync(DATA_DIR)) {
         fs.mkdirSync(DATA_DIR, { recursive: true });
@@ -40,12 +67,12 @@ try {
 } catch (e) {
     console.warn('Aviso ao inicializar DATA_DIR:', e.message);
 }
-const DASHBOARD_CACHE_FILE = path.join(DATA_DIR, 'dashboard_cache.json');
-const SUMMARIES_CACHE_FILE = path.join(DATA_DIR, 'issue_summaries.json');
-const AI_CONFIG_FILE = path.join(DATA_DIR, 'ai_config.json');
-const SUGGESTED_TITLES_FILE = path.join(DATA_DIR, 'suggested_titles.json');
-const MILESTONES_ORDER_FILE = path.join(DATA_DIR, 'milestones_order.json');
-const LABEL_TRANSLATIONS_FILE = path.join(DATA_DIR, 'label_translations.json');
+const DASHBOARD_CACHE_FILE = () => dataFile('dashboard_cache.json');
+const SUMMARIES_CACHE_FILE = () => dataFile('issue_summaries.json');
+const AI_CONFIG_FILE = () => dataFile('ai_config.json');
+const SUGGESTED_TITLES_FILE = () => dataFile('suggested_titles.json');
+const MILESTONES_ORDER_FILE = () => dataFile('milestones_order.json');
+const LABEL_TRANSLATIONS_FILE = () => dataFile('label_translations.json');
 
 const DEFAULT_EXPLAIN_PROMPT = `Você é um analista técnico sênior e desenvolvedor. Analise a seguinte issue do GitHub e forneça EXATAMENTE UM PARÁGRAFO conciso, claro e objetivo (em português brasileiro), explicando:
 1. Do que se trata esta issue (contexto da demanda);
@@ -118,59 +145,59 @@ function getAIConfig() {
 }
 
 function getServerAIConfig() {
-    let saved = loadJsonFile(AI_CONFIG_FILE, null);
+    let saved = loadJsonFile(AI_CONFIG_FILE(), null);
     if (!saved) {
         saved = {
             enabled: true,
-            provider: process.env.GEMINI_API_KEY ? 'gemini' : (process.env.OPENAI_API_KEY ? 'opencode' : 'ollama'),
+            provider: SECRET_ENV.GEMINI_API_KEY ? 'gemini' : (SECRET_ENV.OPENAI_API_KEY ? 'opencode' : 'ollama'),
             ollama: {
-                url: process.env.OLLAMA_URL || 'http://localhost:11434',
-                model: process.env.OLLAMA_MODEL || 'llama3.2',
-                authType: (process.env.OLLAMA_USER && process.env.OLLAMA_PASSWORD) ? 'basic' : (process.env.OLLAMA_API_KEY ? 'bearer' : 'none'),
-                user: process.env.OLLAMA_USER || '',
-                password: process.env.OLLAMA_PASSWORD || '',
-                apiKey: process.env.OLLAMA_API_KEY || ''
+                url: SECRET_ENV.OLLAMA_URL || 'http://localhost:11434',
+                model: SECRET_ENV.OLLAMA_MODEL || 'llama3.2',
+                authType: (SECRET_ENV.OLLAMA_USER && SECRET_ENV.OLLAMA_PASSWORD) ? 'basic' : (SECRET_ENV.OLLAMA_API_KEY ? 'bearer' : 'none'),
+                user: SECRET_ENV.OLLAMA_USER || '',
+                password: SECRET_ENV.OLLAMA_PASSWORD || '',
+                apiKey: SECRET_ENV.OLLAMA_API_KEY || ''
             },
             gemini: {
-                apiKey: process.env.GEMINI_API_KEY || '',
-                model: process.env.GEMINI_MODEL || 'gemini-1.5-flash'
+                apiKey: SECRET_ENV.GEMINI_API_KEY || '',
+                model: SECRET_ENV.GEMINI_MODEL || 'gemini-1.5-flash'
             },
             opencode: {
-                apiKey: process.env.OPENAI_API_KEY || '',
-                baseUrl: process.env.OPENAI_BASE_URL || 'https://api.openai.com/v1',
-                model: process.env.OPENAI_MODEL || 'gpt-4o-mini'
+                apiKey: SECRET_ENV.OPENAI_API_KEY || '',
+                baseUrl: SECRET_ENV.OPENAI_BASE_URL || 'https://api.openai.com/v1',
+                model: SECRET_ENV.OPENAI_MODEL || 'gpt-4o-mini'
             },
             prompts: {
                 explainIssue: DEFAULT_EXPLAIN_PROMPT,
                 estimateHours: DEFAULT_HOURS_PROMPT
             }
         };
-        saveJsonFile(AI_CONFIG_FILE, saved);
+        saveJsonFile(AI_CONFIG_FILE(), saved);
     } else {
         if (!saved.prompts) {
             saved.prompts = {
                 explainIssue: DEFAULT_EXPLAIN_PROMPT,
                 estimateHours: DEFAULT_HOURS_PROMPT
             };
-            saveJsonFile(AI_CONFIG_FILE, saved);
+            saveJsonFile(AI_CONFIG_FILE(), saved);
         }
     }
     return saved;
 }
 
 function saveAIConfig(newConfig) {
-    saveJsonFile(AI_CONFIG_FILE, newConfig);
+    saveJsonFile(AI_CONFIG_FILE(), newConfig);
     return newConfig;
 }
 
-const GITHUB_CONFIG_FILE = path.join(DATA_DIR, 'github_config.json');
+const GITHUB_CONFIG_FILE = () => dataFile('github_config.json');
 
 // Obtém o repositório do GitHub (ordem: header do cliente, arquivo local salvo, env var, ou fallback padrão)
 function getRepo(req = null) {
     const store = requestContext.getStore();
     if (store && store.repo) return store.repo;
     if (req && req.headers && req.headers['x-github-repo']) return req.headers['x-github-repo'].trim();
-    const localGithub = loadJsonFile(GITHUB_CONFIG_FILE, {});
+    const localGithub = loadJsonFile(GITHUB_CONFIG_FILE(), {});
     if (localGithub && localGithub.repository && localGithub.repository.trim()) {
         return localGithub.repository.trim();
     }
@@ -185,7 +212,8 @@ function getGitHubToken(req = null) {
     const store = requestContext.getStore();
     if (store && store.token) return store.token;
     if (req && req.headers && req.headers['x-github-token']) return req.headers['x-github-token'].trim();
-    const localGithub = loadJsonFile(GITHUB_CONFIG_FILE, {});
+    if (IS_HOSTED) return ''; // nunca usa token de arquivo/ambiente/CLI do servidor em hospedagem pública
+    const localGithub = loadJsonFile(GITHUB_CONFIG_FILE(), {});
     if (localGithub && localGithub.token && localGithub.token.trim()) {
         return localGithub.token.trim();
     }
@@ -243,24 +271,25 @@ api.interceptors.request.use(config => {
 
 // Cache em memória por repositório
 let issuesCacheByRepo = new Map();
+const issuesCacheKey = () => `${getRepo()}|${tenantId()}`;
 let issuesCache = {
     get data() {
-        const item = issuesCacheByRepo.get(getRepo());
+        const item = issuesCacheByRepo.get(issuesCacheKey());
         return item ? item.data : null;
     },
     set data(val) {
-        const repo = getRepo();
-        const existing = issuesCacheByRepo.get(repo) || {};
-        issuesCacheByRepo.set(repo, { ...existing, data: val });
+        const key = issuesCacheKey();
+        const existing = issuesCacheByRepo.get(key) || {};
+        issuesCacheByRepo.set(key, { ...existing, data: val });
     },
     get timestamp() {
-        const item = issuesCacheByRepo.get(getRepo());
+        const item = issuesCacheByRepo.get(issuesCacheKey());
         return item ? item.timestamp : 0;
     },
     set timestamp(val) {
-        const repo = getRepo();
-        const existing = issuesCacheByRepo.get(repo) || {};
-        issuesCacheByRepo.set(repo, { ...existing, timestamp: val });
+        const key = issuesCacheKey();
+        const existing = issuesCacheByRepo.get(key) || {};
+        issuesCacheByRepo.set(key, { ...existing, timestamp: val });
     }
 };
 
@@ -294,7 +323,7 @@ async function getAllIssues(forceRefresh = false) {
 }
 
 async function getCommitsForRange(startDate, endDate, forceRefresh = false) {
-    const cacheKey = `${startDate.toISOString().slice(0, 10)}_${endDate.toISOString().slice(0, 10)}`;
+    const cacheKey = `${issuesCacheKey()}_${startDate.toISOString().slice(0, 10)}_${endDate.toISOString().slice(0, 10)}`;
     const now = Date.now();
     const cached = commitsCache.data.get(cacheKey);
 
@@ -341,9 +370,9 @@ async function callAI(prompt, systemInstruction = '', overrideConfig = null) {
     // 1. Ollama (Local ou Privado - Ex: http://localhost:11434 ou um proxy/Tailscale próprio)
     if (config.provider === 'ollama') {
         const ollama = config.ollama || {};
-        const url = (ollama.url || process.env.OLLAMA_URL || 'http://localhost:11434').replace(/\/+$/, '');
-        const model = ollama.model || process.env.OLLAMA_MODEL || 'gemma3:12b';
-        const clientName = ollama.clientName || process.env.OLLAMA_CLIENT_NAME || 'github-organizer';
+        const url = (ollama.url || SECRET_ENV.OLLAMA_URL || 'http://localhost:11434').replace(/\/+$/, '');
+        const model = ollama.model || SECRET_ENV.OLLAMA_MODEL || 'gemma3:12b';
+        const clientName = ollama.clientName || SECRET_ENV.OLLAMA_CLIENT_NAME || 'github-organizer';
         
         let reqConfig = { 
             timeout: process.env.VERCEL ? 8500 : 30000, 
@@ -351,9 +380,9 @@ async function callAI(prompt, systemInstruction = '', overrideConfig = null) {
                 'X-Client-Name': clientName
             } 
         };
-        const user = ollama.user || process.env.OLLAMA_USER;
-        const pass = ollama.password || process.env.OLLAMA_PASSWORD;
-        const apiKey = ollama.apiKey || process.env.OLLAMA_API_KEY;
+        const user = ollama.user || SECRET_ENV.OLLAMA_USER;
+        const pass = ollama.password || SECRET_ENV.OLLAMA_PASSWORD;
+        const apiKey = ollama.apiKey || SECRET_ENV.OLLAMA_API_KEY;
 
         if (user && pass) {
             reqConfig.auth = { username: user, password: pass };
@@ -391,8 +420,8 @@ async function callAI(prompt, systemInstruction = '', overrideConfig = null) {
     // 2. Google Gemini
     if (config.provider === 'gemini') {
         const gemini = config.gemini || {};
-        const key = gemini.apiKey || process.env.GEMINI_API_KEY;
-        const model = gemini.model || process.env.GEMINI_MODEL || 'gemini-1.5-flash';
+        const key = gemini.apiKey || SECRET_ENV.GEMINI_API_KEY;
+        const model = gemini.model || SECRET_ENV.GEMINI_MODEL || 'gemini-1.5-flash';
         
         if (key) {
             try {
@@ -426,9 +455,9 @@ async function callAI(prompt, systemInstruction = '', overrideConfig = null) {
     // 3. OpenAI / OpenCode
     if (config.provider === 'opencode') {
         const opencode = config.opencode || {};
-        const key = opencode.apiKey || process.env.OPENAI_API_KEY;
-        const baseUrl = (opencode.baseUrl || process.env.OPENAI_BASE_URL || 'https://api.openai.com/v1').replace(/\/+$/, '');
-        const model = opencode.model || process.env.OPENAI_MODEL || 'gpt-4o-mini';
+        const key = opencode.apiKey || SECRET_ENV.OPENAI_API_KEY;
+        const baseUrl = (opencode.baseUrl || SECRET_ENV.OPENAI_BASE_URL || 'https://api.openai.com/v1').replace(/\/+$/, '');
+        const model = opencode.model || SECRET_ENV.OPENAI_MODEL || 'gpt-4o-mini';
 
         if (key) {
             try {
@@ -474,14 +503,14 @@ async function callAI(prompt, systemInstruction = '', overrideConfig = null) {
 
 // Explica uma issue em 1 parágrafo (com opção de regerar via force=true)
 async function explainIssue(issueNumber, force = false) {
-    const summaries = loadJsonFile(SUMMARIES_CACHE_FILE, {});
+    const summaries = loadJsonFile(SUMMARIES_CACHE_FILE(), {});
     if (!force && summaries[issueNumber] && summaries[issueNumber].provider !== 'heuristic') {
         const cached = summaries[issueNumber];
         if (!cached.body) {
             try {
                 const { data: issue } = await api.get(`/issues/${issueNumber}`);
                 cached.body = issue.body || '';
-                saveJsonFile(SUMMARIES_CACHE_FILE, summaries);
+                saveJsonFile(SUMMARIES_CACHE_FILE(), summaries);
             } catch (e) {}
         }
         return {
@@ -547,7 +576,7 @@ async function explainIssue(issueNumber, force = false) {
     };
 
     summaries[issueNumber] = result;
-    saveJsonFile(SUMMARIES_CACHE_FILE, summaries);
+    saveJsonFile(SUMMARIES_CACHE_FILE(), summaries);
     return result;
 }
 
@@ -592,7 +621,7 @@ Regras:
 
 // Sincroniza e salva localmente os títulos sugeridos (suporta limite por chamada para evitar timeout)
 async function syncAllSuggestedTitles(maxBatch = 5) {
-    const titlesCache = loadJsonFile(SUGGESTED_TITLES_FILE, {});
+    const titlesCache = loadJsonFile(SUGGESTED_TITLES_FILE(), {});
     const allIssues = await getAllIssues();
     const aiConfig = getAIConfig();
 
@@ -638,7 +667,7 @@ async function syncAllSuggestedTitles(maxBatch = 5) {
         }
     }
 
-    saveJsonFile(SUGGESTED_TITLES_FILE, titlesCache);
+    saveJsonFile(SUGGESTED_TITLES_FILE(), titlesCache);
     return titlesCache;
 }
 
@@ -751,7 +780,7 @@ async function calculateEstimatedMonthlyHours(monthIssues, monthCommits) {
 app.get('/api/issues', async (req, res) => {
     try {
         const response = await api.get('/issues?state=open&per_page=100');
-        const titlesCache = loadJsonFile(SUGGESTED_TITLES_FILE, {});
+        const titlesCache = loadJsonFile(SUGGESTED_TITLES_FILE(), {});
         const aiConfig = getAIConfig();
 
         const enriched = response.data.map(issue => {
@@ -934,8 +963,8 @@ app.get('/api/issues/:number/detail', async (req, res) => {
     try {
         const { data: issue } = await api.get(`/issues/${req.params.number}`);
         const id = String(issue.number);
-        const cached = loadJsonFile(SUMMARIES_CACHE_FILE, {})[id];
-        const titleCache = loadJsonFile(SUGGESTED_TITLES_FILE, {})[id];
+        const cached = loadJsonFile(SUMMARIES_CACHE_FILE(), {})[id];
+        const titleCache = loadJsonFile(SUGGESTED_TITLES_FILE(), {})[id];
 
         res.json({
             number: issue.number,
@@ -1025,7 +1054,7 @@ function getLastSummaryGeneration(summaries) {
 }
 
 app.get('/api/ai/summaries', (req, res) => {
-    const summaries = loadJsonFile(SUMMARIES_CACHE_FILE, {});
+    const summaries = loadJsonFile(SUMMARIES_CACHE_FILE(), {});
     const slim = {};
     Object.keys(summaries).forEach(k => {
         const s = summaries[k];
@@ -1037,7 +1066,7 @@ app.get('/api/ai/summaries', (req, res) => {
 // Inicia a fila: devolve as issues abertas com resumo ausente/desatualizado
 app.post('/api/ai/sync-summaries/start', async (req, res) => {
     try {
-        const summaries = loadJsonFile(SUMMARIES_CACHE_FILE, {});
+        const summaries = loadJsonFile(SUMMARIES_CACHE_FILE(), {});
         const openIssues = (await getAllIssues(true)).filter(i => i.state === 'open');
         const pending = openIssues.filter(i => summaryNeedsUpdate(i, summaries[String(i.number)])).map(i => i.number);
 
@@ -1062,7 +1091,7 @@ app.post('/api/ai/sync-summaries/step', async (req, res) => {
         if (!issueNumber) return res.status(400).json({ error: 'issueNumber é obrigatório' });
 
         const result = await explainIssue(String(issueNumber), true);
-        const summaries = loadJsonFile(SUMMARIES_CACHE_FILE, {});
+        const summaries = loadJsonFile(SUMMARIES_CACHE_FILE(), {});
         res.json({
             success: true,
             processed: { number: result.number, summary: result.summary, updatedAt: result.updatedAt, provider: result.provider },
@@ -1110,15 +1139,15 @@ app.patch('/api/issues/:number/title', async (req, res) => {
 
 // Banco de tradução e significados das labels
 app.get('/api/labels/translations', (req, res) => {
-    const translations = loadJsonFile(LABEL_TRANSLATIONS_FILE, {});
+    const translations = loadJsonFile(LABEL_TRANSLATIONS_FILE(), {});
     res.json(translations);
 });
 
 app.post('/api/labels/translations', (req, res) => {
     try {
-        const current = loadJsonFile(LABEL_TRANSLATIONS_FILE, {});
+        const current = loadJsonFile(LABEL_TRANSLATIONS_FILE(), {});
         const updated = { ...current, ...(req.body || {}) };
-        saveJsonFile(LABEL_TRANSLATIONS_FILE, updated);
+        saveJsonFile(LABEL_TRANSLATIONS_FILE(), updated);
         res.json({ success: true, count: Object.keys(updated).length, translations: updated });
     } catch (e) {
         res.status(500).json({ error: 'Erro ao salvar traduções de labels: ' + e.message });
@@ -1132,7 +1161,7 @@ app.get('/api/milestones', async (req, res) => {
         const response = await api.get(`/milestones?state=${state}&per_page=100`);
         let milestones = response.data;
 
-        const savedOrder = loadJsonFile(MILESTONES_ORDER_FILE, []);
+        const savedOrder = loadJsonFile(MILESTONES_ORDER_FILE(), []);
         if (Array.isArray(savedOrder) && savedOrder.length > 0) {
             const orderMap = new Map();
             savedOrder.forEach((num, idx) => orderMap.set(String(num), idx));
@@ -1198,14 +1227,14 @@ app.patch('/api/milestones/:number', async (req, res) => {
 
 // Consulta a ordem salva das colunas de milestones
 app.get('/api/milestones/order', (req, res) => {
-    const order = loadJsonFile(MILESTONES_ORDER_FILE, []);
+    const order = loadJsonFile(MILESTONES_ORDER_FILE(), []);
     res.json(order);
 });
 
 // Salva a ordem das colunas do quadro de milestones
 app.post('/api/milestones/order', (req, res) => {
     const order = req.body.order || [];
-    saveJsonFile(MILESTONES_ORDER_FILE, order);
+    saveJsonFile(MILESTONES_ORDER_FILE(), order);
     res.json({ success: true, order });
 });
 
@@ -1238,8 +1267,8 @@ app.get('/api/github/config', (req, res) => {
 
     if (store && store.token) {
         source = 'client_header';
-    } else {
-        const localGithub = loadJsonFile(GITHUB_CONFIG_FILE, {});
+    } else if (!IS_HOSTED) {
+        const localGithub = loadJsonFile(GITHUB_CONFIG_FILE(), {});
         if (localGithub && localGithub.token && localGithub.token.trim()) {
             source = 'dashboard_config';
         } else if (process.env.GITHUB_TOKEN || process.env.GITHUB_TOKEN_CLASSIC || process.env.GITHUB_TOKEN_FINE) {
@@ -1260,7 +1289,7 @@ app.get('/api/github/config', (req, res) => {
 app.post('/api/github/config', async (req, res) => {
     try {
         const { token, repository } = req.body;
-        let localGithub = loadJsonFile(GITHUB_CONFIG_FILE, {});
+        let localGithub = loadJsonFile(GITHUB_CONFIG_FILE(), {});
 
         let currentToken = (token !== undefined && token !== null && token.trim() !== '') 
             ? token.trim() 
@@ -1272,7 +1301,7 @@ app.post('/api/github/config', async (req, res) => {
 
         // Se pediu para limpar tudo explicitamente
         if (token === '' && repository === '') {
-            saveJsonFile(GITHUB_CONFIG_FILE, {});
+            saveJsonFile(GITHUB_CONFIG_FILE(), {});
             issuesCacheByRepo.clear();
             const fallbackToken = getGitHubToken(req);
             const fallbackRepo = getRepo(req);
@@ -1315,7 +1344,7 @@ app.post('/api/github/config', async (req, res) => {
             ...(currentRepo ? { repository: currentRepo } : {}),
             updatedAt: new Date().toISOString()
         };
-        saveJsonFile(GITHUB_CONFIG_FILE, localGithub);
+        if (!IS_HOSTED) saveJsonFile(GITHUB_CONFIG_FILE(), localGithub); // hospedado: o token fica só no navegador
         issuesCacheByRepo.clear();
 
         res.json({
@@ -1426,7 +1455,7 @@ app.post('/api/ai/config', (req, res) => {
 // Regera tudo: limpa cache local de resumos para que todos sejam regerados com o novo prompt
 app.post('/api/ai/regenerate-all', async (req, res) => {
     try {
-        saveJsonFile(SUMMARIES_CACHE_FILE, {});
+        saveJsonFile(SUMMARIES_CACHE_FILE(), {});
         res.json({ 
             success: true, 
             message: 'Cache de resumos de IA limpo com sucesso! As issues serão processadas com os novos prompts.' 
@@ -1484,12 +1513,12 @@ app.post('/api/ai/models', async (req, res) => {
     try {
         if (provider === 'ollama') {
             const ollama = config.ollama || {};
-            const url = (ollama.url || process.env.OLLAMA_URL || 'http://localhost:11434').replace(/\/+$/, '');
+            const url = (ollama.url || SECRET_ENV.OLLAMA_URL || 'http://localhost:11434').replace(/\/+$/, '');
             const apiKey = ollama.apiKey || '';
             const user = ollama.user || '';
             const pass = ollama.password || '';
 
-            const clientName = ollama.clientName || process.env.OLLAMA_CLIENT_NAME || 'github-organizer';
+            const clientName = ollama.clientName || SECRET_ENV.OLLAMA_CLIENT_NAME || 'github-organizer';
 
             const reqConfig = { 
                 timeout: 15000, 
@@ -1569,14 +1598,14 @@ app.post('/api/ai/models', async (req, res) => {
 });
 
 app.get('/api/ai/titles', (req, res) => {
-    const titles = loadJsonFile(SUGGESTED_TITLES_FILE, {});
+    const titles = loadJsonFile(SUGGESTED_TITLES_FILE(), {});
     res.json(titles);
 });
 
 // Iniciar fila de sincronização de títulos (retorna lista de issues pendentes)
 app.post('/api/ai/sync-titles/start', async (req, res) => {
     try {
-        const titlesCache = loadJsonFile(SUGGESTED_TITLES_FILE, {});
+        const titlesCache = loadJsonFile(SUGGESTED_TITLES_FILE(), {});
         const allIssues = await getAllIssues();
         
         const openIssues = allIssues.filter(i => i.state === 'open');
@@ -1613,7 +1642,7 @@ app.post('/api/ai/sync-titles/start', async (req, res) => {
 app.post('/api/ai/sync-titles/step', async (req, res) => {
     try {
         const issueNumber = req.body?.issueNumber ? Number(req.body.issueNumber) : null;
-        const titlesCache = loadJsonFile(SUGGESTED_TITLES_FILE, {});
+        const titlesCache = loadJsonFile(SUGGESTED_TITLES_FILE(), {});
         const allIssues = await getAllIssues();
 
         let targetIssues = [];
@@ -1665,7 +1694,7 @@ app.post('/api/ai/sync-titles/step', async (req, res) => {
         }
 
         // Salva incrementalmente para não perder progresso
-        saveJsonFile(SUGGESTED_TITLES_FILE, titlesCache);
+        saveJsonFile(SUGGESTED_TITLES_FILE(), titlesCache);
 
         res.json({
             success: true,
@@ -1685,7 +1714,7 @@ app.post('/api/ai/sync-titles', async (req, res) => {
     try {
         const issueNumber = req.body?.issueNumber ? Number(req.body.issueNumber) : null;
         if (issueNumber || req.body?.step || req.query?.step) {
-            const titlesCache = loadJsonFile(SUGGESTED_TITLES_FILE, {});
+            const titlesCache = loadJsonFile(SUGGESTED_TITLES_FILE(), {});
             const allIssues = await getAllIssues();
             const issue = allIssues.find(i => i.number === issueNumber);
             if (issue) {
@@ -1697,7 +1726,7 @@ app.post('/api/ai/sync-titles', async (req, res) => {
                     status: 'suggested',
                     updatedAt: new Date().toISOString()
                 };
-                saveJsonFile(SUGGESTED_TITLES_FILE, titlesCache);
+                saveJsonFile(SUGGESTED_TITLES_FILE(), titlesCache);
                 return res.json({ success: true, processed: [titlesCache[String(issue.number)]], titles: titlesCache });
             }
         }
@@ -1715,7 +1744,7 @@ app.get('/api/stats', async (req, res) => {
         const forceSync = req.query.sync === 'true' || req.query.refresh === 'true';
 
         if (!forceSync) {
-            const localCached = loadJsonFile(DASHBOARD_CACHE_FILE, null);
+            const localCached = loadJsonFile(DASHBOARD_CACHE_FILE(), null);
             if (localCached && localCached.openIssues !== undefined) {
                 return res.json(localCached);
             }
@@ -1820,7 +1849,7 @@ app.get('/api/stats', async (req, res) => {
             lastSyncedAt: new Date().toISOString()
         };
 
-        saveJsonFile(DASHBOARD_CACHE_FILE, dashboardData);
+        saveJsonFile(DASHBOARD_CACHE_FILE(), dashboardData);
         res.json(dashboardData);
     } catch (error) {
         console.error('Erro ao buscar stats:', error.response?.data || error.message);
@@ -2029,7 +2058,7 @@ app.get('/api/analytics', async (req, res) => {
             ? ((totalResolutionTimeMs / closedWithDurationCount) / (1000 * 3600 * 24)).toFixed(1) 
             : '0';
 
-        const summariesCache = loadJsonFile(SUMMARIES_CACHE_FILE, {});
+        const summariesCache = loadJsonFile(SUMMARIES_CACHE_FILE(), {});
 
         const enrichedCreated = issuesCreatedList.map(i => ({
             ...i,
