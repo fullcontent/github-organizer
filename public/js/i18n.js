@@ -7,20 +7,28 @@
         if (url && (url.startsWith('/api/') || url.includes('/api/'))) {
             init = init || {};
             let headers = init.headers;
+            const extra = {};
             const token = localStorage.getItem('github_token');
             const repo = localStorage.getItem('github_repo');
+            if (token) extra['x-github-token'] = token;
+            if (repo) extra['x-github-repo'] = repo;
+            // Config de IA salva no navegador (o servidor em produção não guarda arquivos entre requisições)
+            const ai = localStorage.getItem('ai_config');
+            if (ai) {
+                try {
+                    const enc = btoa(unescape(encodeURIComponent(ai)));
+                    if (enc.length < 12000) extra['x-ai-config'] = enc; // evita estourar o limite de cabeçalhos
+                } catch (e) {}
+            }
 
-            if (token || repo) {
+            if (Object.keys(extra).length) {
                 if (!headers) headers = {};
                 if (typeof Headers !== 'undefined' && headers instanceof Headers) {
-                    if (token && !headers.has('x-github-token')) headers.set('x-github-token', token);
-                    if (repo && !headers.has('x-github-repo')) headers.set('x-github-repo', repo);
+                    Object.keys(extra).forEach(k => { if (!headers.has(k)) headers.set(k, extra[k]); });
                 } else if (Array.isArray(headers)) {
-                    if (token) headers.push(['x-github-token', token]);
-                    if (repo) headers.push(['x-github-repo', repo]);
+                    Object.keys(extra).forEach(k => headers.push([k, extra[k]]));
                 } else {
-                    if (token && !headers['x-github-token']) headers['x-github-token'] = token;
-                    if (repo && !headers['x-github-repo']) headers['x-github-repo'] = repo;
+                    Object.keys(extra).forEach(k => { if (!headers[k]) headers[k] = extra[k]; });
                 }
                 init.headers = headers;
             }

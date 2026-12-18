@@ -1870,7 +1870,17 @@ Commits ({commitsCount}):
             }
         }
 
-        async function saveAIConfiguration(closeOnSave = true) {
+        function persistAIConfigLocally(cfg) {
+            // Prompts iguais aos padrões não são guardados (mantém o cabeçalho pequeno); o servidor completa com o padrão.
+            const copy = JSON.parse(JSON.stringify(cfg));
+            if (copy.prompts) {
+                if (copy.prompts.explainIssue === DEFAULT_EXPLAIN_PROMPT) delete copy.prompts.explainIssue;
+                if (copy.prompts.estimateHours === DEFAULT_HOURS_PROMPT) delete copy.prompts.estimateHours;
+            }
+            try { localStorage.setItem('ai_config', JSON.stringify(copy)); } catch (e) { console.warn('Não foi possível guardar a config de IA no navegador:', e); }
+        }
+
+        async function saveAIConfiguration(closeOnSave = false) {
             const btn = document.getElementById('btn-save-ai');
             btn.disabled = true;
             btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> ${I18N.t('js.ai.save.saving')}`;
@@ -1878,6 +1888,10 @@ Commits ({commitsCount}):
             const payload = getFormAIConfig();
 
             try {
+                // Persiste no navegador: em produção (serverless) o servidor não guarda arquivos entre requisições,
+                // então esta cópia é reenviada em todas as chamadas (cabeçalho x-ai-config) e vale como padrão salvo.
+                persistAIConfigLocally(payload);
+
                 const res = await fetch('/api/ai/config', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
