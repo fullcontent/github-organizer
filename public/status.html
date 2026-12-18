@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GitHub Organizer - Projeto</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="/js/tailwind-config.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+    <link rel="stylesheet" href="/css/theme.css">
+    <style>
+        .rm-card .chip { font-size: 11px; padding: 1px 7px; }
+        .rm-card:hover { box-shadow: 0 2px 8px rgba(0,0,0,.12); }
+        .rm-col:empty::before {
+            content: "\f01c"; font-family: "Font Awesome 6 Free"; font-weight: 900;
+            display: block; margin: 56px auto 10px; width: 44px; height: 44px; line-height: 44px;
+            text-align: center; border-radius: 9999px; background: rgba(148,163,184,.15); color: #94a3b8;
+        }
+        .rm-col:empty::after { content: attr(data-empty); display: block; text-align: center; font-size: 13px; font-weight: 500; color: #94a3b8; }
+    </style>
+</head>
+<body class="bg-gray-100 dark:bg-gray-900 text-gray-800 dark:text-gray-100 font-sans min-h-screen flex flex-col transition-colors duration-200">
+    <nav class="app-nav">
+        <div class="container mx-auto px-4 max-w-6xl app-nav-top">
+            <div class="app-brand">
+                <span class="app-logo"><i class="fa-solid fa-rocket"></i></span>
+                <span>GitHub Organizer</span>
+            </div>
+            <div class="app-actions">
+                <div id="i18n-switcher" class="app-btn"></div>
+                <button id="theme-toggle" onclick="App.toggleDarkMode()" class="app-btn" data-i18n-title="nav.theme.title" title="Alternar Modo Escuro">
+                    <i id="theme-icon" class="fa-solid fa-moon"></i>
+                </button>
+            </div>
+        </div>
+        <div class="container mx-auto px-4 max-w-6xl">
+            <div class="app-tabs">
+                <a href="/" class="app-tab"><i class="fa-solid fa-list"></i><span data-i18n="nav.list">Lista</span></a>
+                <a href="/board.html" class="app-tab"><i class="fa-regular fa-lightbulb"></i><span data-i18n="nav.board">Board</span></a>
+                <a href="/status.html" class="app-tab active"><i class="fa-solid fa-diagram-project"></i><span data-i18n="nav.project">Projeto</span></a>
+                <a href="/kanban.html" class="app-tab"><i class="fa-solid fa-table-columns"></i><span data-i18n="nav.kanban">Kanban (Prioridades)</span></a>
+                <a href="/milestones.html" class="app-tab"><i class="fa-solid fa-flag"></i><span data-i18n="nav.milestones">Metas</span></a>
+                <a href="/dashboard.html" class="app-tab"><i class="fa-solid fa-gauge-high"></i><span data-i18n="nav.dashboard">Dashboard Gestor</span></a>
+                <a href="/analytics.html" class="app-tab"><i class="fa-solid fa-chart-line"></i><span data-i18n="nav.analytics">Gráficos & Métricas</span></a>
+            </div>
+        </div>
+    </nav>
+
+    <main class="container mx-auto px-4 max-w-6xl pt-7 pb-4 flex-1 flex flex-col">
+        <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+            <div class="min-w-0">
+                <h1 class="flex items-center gap-2.5 text-2xl font-bold tracking-tight">
+                    <i class="fa-solid fa-diagram-project text-gray-400 text-xl"></i>
+                    <a id="project-link" href="#" target="_blank" rel="noopener noreferrer" class="hover:underline truncate">Projeto</a>
+                </h1>
+                <p class="mt-1 text-sm text-gray-500 dark:text-gray-400" data-i18n="status.subtitle">O que vem a seguir, o que está em andamento e o que está em revisão.</p>
+            </div>
+            <div class="flex items-center gap-2">
+                <div class="relative">
+                    <i class="fa-solid fa-magnifying-glass absolute left-3 top-2.5 text-gray-400 text-[11px]"></i>
+                    <input type="text" id="search" oninput="onSearch(this.value)" data-i18n-ph="status.search" placeholder="Buscar..." class="w-52 pl-8 pr-3 py-1.5 text-xs bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg focus:outline-none focus:ring-1 focus:ring-blue-500">
+                </div>
+                <button type="button" id="refresh-btn" onclick="refreshData()" class="app-btn" style="padding:7px 9px" data-i18n-title="status.refresh" title="Atualizar"><i id="refresh-icon" class="fa-solid fa-rotate"></i></button>
+            </div>
+        </div>
+
+        <div id="warning" class="hidden panel p-3 mb-4 text-xs leading-relaxed">
+            <div class="flex items-center gap-2 font-semibold mb-1"><i class="fa-solid fa-triangle-exclamation text-amber-500"></i><span data-i18n="status.warn.title">Status do projeto indisponível</span></div>
+            <p class="text-gray-500 dark:text-gray-400" data-i18n-html="status.warn.text"></p>
+        </div>
+
+        <div id="loading" class="p-10 text-center text-sm text-gray-500"><i class="fa-solid fa-spinner fa-spin mr-2"></i><span data-i18n="status.loading">Carregando projeto...</span></div>
+        <div id="columns" class="hidden grid gap-4 md:grid-cols-3 flex-1" style="height: calc(100vh - 270px); min-height: 380px;"></div>
+    </main>
+
+    <script>
+        window.PAGE_I18N = {
+            pt: {
+                'nav.list': 'Lista', 'nav.board': 'Board', 'nav.project': 'Projeto', 'nav.kanban': 'Kanban (Prioridades)', 'nav.milestones': 'Metas',
+                'nav.dashboard': 'Dashboard Gestor', 'nav.analytics': 'Gráficos & Métricas', 'nav.theme.title': 'Alternar Modo Escuro',
+                'status.subtitle': 'O que vem a seguir, o que está em andamento e o que está em revisão.',
+                'status.search': 'Buscar...', 'status.refresh': 'Atualizar',
+                'status.loading': 'Carregando projeto...', 'status.error': 'Não foi possível carregar o projeto.',
+                'status.col.ready': 'Próximas', 'status.col.progress': 'Em andamento', 'status.col.review': 'Em revisão',
+                'status.empty': 'Nenhuma issue em {name}', 'status.comments': 'Comentários', 'status.blockedBy': 'Bloqueada por',
+                'status.warn.title': 'Status do projeto indisponível',
+                'status.warn.text': 'O token do GitHub não tem o escopo <code>read:project</code>. Atualize o token em "Configuração IA" (Lista ou Kanban) e recarregue a página.',
+                'priority.none': 'Sem prioridade', 'priority.p0': 'P0 - Crítica', 'priority.p1': 'P1 - Alta', 'priority.p2': 'P2 - Média', 'priority.p3': 'P3 - Baixa'
+            },
+            en: {
+                'nav.list': 'List', 'nav.board': 'Board', 'nav.project': 'Project', 'nav.kanban': 'Kanban (Priorities)', 'nav.milestones': 'Milestones',
+                'nav.dashboard': 'Manager Dashboard', 'nav.analytics': 'Charts & Metrics', 'nav.theme.title': 'Toggle Dark Mode',
+                'status.subtitle': 'What is next, what is in progress and what is in review.',
+                'status.search': 'Search...', 'status.refresh': 'Refresh',
+                'status.loading': 'Loading project...', 'status.error': 'Could not load the project.',
+                'status.col.ready': 'Next up', 'status.col.progress': 'In progress', 'status.col.review': 'In review',
+                'status.empty': 'No issues in {name}', 'status.comments': 'Comments', 'status.blockedBy': 'Blocked by',
+                'status.warn.title': 'Project status unavailable',
+                'status.warn.text': 'The GitHub token lacks the <code>read:project</code> scope. Update the token in "AI Settings" (List or Kanban) and reload.',
+                'priority.none': 'No priority', 'priority.p0': 'P0 - Critical', 'priority.p1': 'P1 - High', 'priority.p2': 'P2 - Medium', 'priority.p3': 'P3 - Low'
+            }
+        };
+    </script>
+    <script src="/js/i18n.js"></script>
+    <script src="/js/app-common.js"></script>
+    <script>
+        const esc = App.escapeHtml;
+        const RANK = { p0: 0, p1: 1, p2: 2, p3: 3, none: 4 };
+        // Colunas exibidas, na ordem do fluxo: o que vem a seguir -> em andamento -> em revisão
+        const COLUMNS = [
+            { key: 'ready', match: /^ready$/i, i18n: 'status.col.ready', icon: 'fa-regular fa-circle-dot', color: 'text-cyan-500' },
+            { key: 'progress', match: /^in progress$/i, i18n: 'status.col.progress', icon: 'fa-solid fa-circle-notch', color: 'text-blue-500' },
+            { key: 'review', match: /^in review$/i, i18n: 'status.col.review', icon: 'fa-solid fa-circle-dot', color: 'text-purple-500' }
+        ];
+        let issues = [], issueMeta = {}, projects = [], labelTrans = {}, query = '';
+
+        App.initTheme();
+        I18N.init();
+        document.addEventListener('i18nchange', () => { if (issues.length) render(); });
+
+        const ts = d => new Date(d || 0).getTime();
+        const projectStatus = issue => {
+            const m = issueMeta[issue.number];
+            const p = m && m.projects.find(x => x.status);
+            return p ? p.status : null;
+        };
+
+        async function load(refresh = false) {
+            const [issuesRes, metaRes, trRes] = await Promise.all([
+                fetch('/api/issues'), fetch('/api/issues-meta' + (refresh ? '?refresh=true' : '')), fetch('/api/labels/translations')
+            ]);
+            if (!issuesRes.ok) throw new Error('issues');
+            issues = (await issuesRes.json()).filter(i => !i.pull_request);
+            if (metaRes.ok) {
+                const data = await metaRes.json();
+                issueMeta = data.meta || {};
+                projects = data.projects || [];
+                document.getElementById('warning').classList.toggle('hidden', !(data.warnings || []).includes('project_scope'));
+            }
+            if (trRes.ok) labelTrans = await trRes.json();
+            const proj = projects[0];
+            const link = document.getElementById('project-link');
+            if (proj) { link.textContent = proj.title; link.href = proj.url; }
+            document.getElementById('loading').classList.add('hidden');
+            document.getElementById('columns').classList.remove('hidden');
+            render();
+        }
+
+        async function refreshData() {
+            const icon = document.getElementById('refresh-icon');
+            icon.className = 'fa-solid fa-spinner fa-spin';
+            try { await load(true); } catch (e) { console.error(e); }
+            icon.className = 'fa-solid fa-rotate';
+        }
+
+        function onSearch(v) { query = v; render(); }
+
+        function cardHtml(issue) {
+            const pr = App.PRIORITIES[App.priorityOf(issue.labels)];
+            const meta = issueMeta[issue.number];
+            const title = issue.suggestedTitle || issue.title;
+            const comments = issue.comments || 0;
+            const typeRaw = App.typeOf(issue.labels);
+            const typeLabel = typeRaw && (issue.labels || []).find(l => App.labelName(l) === typeRaw.raw);
+            const typeChip = typeLabel ? App.labelChipHtml(typeLabel, labelTrans) : '';
+            const openBlockers = meta ? (meta.blockedBy || []).filter(i => i.state === 'OPEN') : [];
+            const blocked = openBlockers.length ? App.depBadgesHtml({ blockedBy: openBlockers, blocking: [] }, { blockedBy: I18N.t('status.blockedBy'), blocking: '' }) : '';
+            return `
+            <a href="/issue.html?number=${issue.number}" class="rm-card block p-3.5 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 hover:border-blue-400 dark:hover:border-blue-500 transition-all">
+                <p class="text-[14px] font-semibold leading-snug line-clamp-3 text-gray-900 dark:text-gray-100" title="${esc(issue.title)}">${esc(title)}</p>
+                <div class="mt-2.5 flex items-center justify-between gap-2">
+                    <div class="flex items-center gap-1.5 flex-wrap min-w-0">${typeChip}${blocked}</div>
+                    <div class="flex items-center gap-2.5 flex-shrink-0 text-[12px] text-gray-500 dark:text-gray-400">
+                        ${comments ? `<span class="inline-flex items-center gap-1" title="${esc(I18N.t('status.comments'))}"><i class="fa-regular fa-comment text-[11px]"></i>${comments}</span>` : ''}
+                        <i class="${pr.icon} ${pr.color} text-[13px]" title="${esc(I18N.t(pr.i18n))}"></i>
+                    </div>
+                </div>
+            </a>`;
+        }
+
+        function render() {
+            const q = query.trim().toLowerCase();
+            const list = issues.filter(i => {
+                if (!q) return true;
+                const labels = (i.labels || []).map(App.labelName).join(' ');
+                return `${i.number} ${i.title} ${i.suggestedTitle || ''} ${labels}`.toLowerCase().includes(q);
+            }).sort((a, b) => (RANK[App.priorityOf(a.labels)] - RANK[App.priorityOf(b.labels)]) || (ts(b.created_at) - ts(a.created_at)));
+
+            document.getElementById('columns').innerHTML = COLUMNS.map(col => {
+                const items = list.filter(i => { const st = projectStatus(i); return st && col.match.test(st); });
+                const name = I18N.t(col.i18n);
+                return `
+                <div class="flex flex-col h-full min-h-0 rounded-xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 overflow-hidden">
+                    <div class="px-3.5 py-3 flex items-center justify-between flex-shrink-0 border-b border-gray-100 dark:border-gray-700">
+                        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[12px] font-semibold bg-gray-100 dark:bg-gray-800"><i class="${col.icon} ${col.color} text-[12px]"></i>${esc(name)}</span>
+                        <span class="min-w-[30px] text-center text-[12px] font-semibold px-2 py-0.5 rounded-md border border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-300">${items.length}</span>
+                    </div>
+                    <div class="rm-col flex-1 p-2.5 overflow-y-auto space-y-2.5" data-empty="${esc(I18N.t('status.empty', { name }))}">${items.map(cardHtml).join('')}</div>
+                </div>`;
+            }).join('');
+        }
+
+        load().catch(e => {
+            console.error(e);
+            const el = document.getElementById('loading');
+            el.className = 'p-10 text-center text-sm text-red-500';
+            el.textContent = I18N.t('status.error');
+        });
+    </script>
+</body>
+</html>

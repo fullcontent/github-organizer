@@ -1,0 +1,504 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GitHub Organizer - Issue</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="/js/tailwind-config.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+    <link rel="stylesheet" href="/css/theme.css">
+</head>
+<body class="bg-gray-100 dark:bg-gray-900 text-gray-800 dark:text-gray-100 font-sans min-h-screen flex flex-col transition-colors duration-200">
+    <nav class="app-nav">
+        <div class="container mx-auto px-4 max-w-5xl app-nav-top">
+            <div class="app-brand">
+                <span class="app-logo"><i class="fa-solid fa-rocket"></i></span>
+                <span>GitHub Organizer</span>
+            </div>
+            <div class="app-actions">
+                <div id="i18n-switcher" class="app-btn"></div>
+                <button id="theme-toggle" onclick="App.toggleDarkMode()" class="app-btn" data-i18n-title="nav.theme.title" title="Alternar Modo Escuro">
+                    <i id="theme-icon" class="fa-solid fa-moon"></i>
+                </button>
+            </div>
+        </div>
+        <div class="container mx-auto px-4 max-w-5xl">
+            <div class="app-tabs">
+                <a href="/" class="app-tab"><i class="fa-solid fa-list"></i><span data-i18n="nav.list">Lista</span></a>
+                <a href="/board.html" class="app-tab active"><i class="fa-regular fa-lightbulb"></i><span data-i18n="nav.board">Board</span></a>
+            <a href="/status.html" class="app-tab"><i class="fa-solid fa-diagram-project"></i><span data-i18n="nav.project">Projeto</span></a>
+                <a href="/kanban.html" class="app-tab"><i class="fa-solid fa-table-columns"></i><span data-i18n="nav.kanban">Kanban (Prioridades)</span></a>
+                <a href="/milestones.html" class="app-tab"><i class="fa-solid fa-flag"></i><span data-i18n="nav.milestones">Metas</span></a>
+                <a href="/dashboard.html" class="app-tab"><i class="fa-solid fa-gauge-high"></i><span data-i18n="nav.dashboard">Dashboard Gestor</span></a>
+                <a href="/analytics.html" class="app-tab"><i class="fa-solid fa-chart-line"></i><span data-i18n="nav.analytics">Gráficos & Métricas</span></a>
+            </div>
+        </div>
+    </nav>
+
+    <main class="container mx-auto px-4 max-w-5xl py-6 flex-1">
+        <div id="state" class="p-10 text-center text-sm text-gray-500"><i class="fa-solid fa-spinner fa-spin mr-2"></i><span data-i18n="issue.loading">Carregando issue...</span></div>
+
+        <div id="content" class="hidden grid gap-6 lg:grid-cols-[minmax(0,1fr)_280px] items-start">
+
+            <!-- Artigo -->
+            <article class="min-w-0 space-y-4">
+                <a href="/board.html" class="inline-flex items-center gap-1.5 text-xs font-semibold text-gray-500 hover:text-gray-900 dark:hover:text-gray-100"><i class="fa-solid fa-arrow-left text-[10px]"></i><span data-i18n="issue.back">Voltar ao Board</span></a>
+
+                <div class="flex items-center gap-3">
+                    <span id="author-avatar"></span>
+                    <div class="leading-tight">
+                        <div id="author-name" class="text-sm font-semibold"></div>
+                        <div id="author-date" class="text-xs text-gray-500"></div>
+                    </div>
+                </div>
+
+                <div class="flex items-start justify-between gap-3">
+                    <h1 id="title" class="text-2xl font-bold leading-tight tracking-tight"></h1>
+                    <div class="flex items-center gap-1 flex-shrink-0 pt-1">
+                        <button type="button" onclick="App.copyLink(this)" class="p-2 rounded-lg text-gray-500 hover:bg-gray-200 dark:hover:bg-gray-800" data-i18n-title="issue.copylink" title="Copiar link"><i class="fa-solid fa-link text-sm"></i></button>
+                    </div>
+                </div>
+                <p id="original-title" class="hidden text-xs text-gray-500 -mt-2"></p>
+                <div id="labels" class="flex flex-wrap gap-1.5"></div>
+
+                <!-- Dependências -->
+                <section id="deps-panel" class="panel p-4">
+                    <div class="flex items-center gap-2 text-[13px] font-semibold mb-2"><i class="fa-solid fa-link text-xs text-gray-400"></i><span data-i18n="issue.deps.title">Dependências</span></div>
+                    <div id="deps-body" class="space-y-3 text-sm"></div>
+                </section>
+
+                <!-- Resumo de IA -->
+                <section class="panel p-4">
+                    <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+                        <div class="flex items-center gap-2 text-[13px] font-semibold"><i class="fa-solid fa-wand-magic-sparkles text-purple-500 text-xs"></i><span data-i18n="issue.summary.title">Resumo (IA)</span></div>
+                        <div class="flex items-center gap-3">
+                            <span id="summary-date" class="text-xs text-gray-500"></span>
+                            <button type="button" id="summary-btn" onclick="regenerateSummary()" class="app-btn" style="padding:4px 9px">
+                                <i id="summary-icon" class="fa-solid fa-rotate text-[11px]"></i><span id="summary-btn-label" data-i18n="issue.summary.regenerate">Regenerar</span>
+                            </button>
+                        </div>
+                    </div>
+                    <p id="summary-text" class="text-sm leading-relaxed whitespace-pre-line"></p>
+                </section>
+
+                <!-- Descrição -->
+                <section class="panel p-4">
+                    <div class="text-[13px] font-semibold mb-2" data-i18n="issue.description">Descrição</div>
+                    <div id="description" class="prose-lite"></div>
+                </section>
+
+                <!-- Comentários / Atividade -->
+                <section class="panel overflow-hidden">
+                    <div class="p-3 border-b border-gray-200 dark:border-gray-800">
+                        <div class="inline-flex items-center p-1 gap-0.5 rounded-lg bg-gray-100 dark:bg-gray-800">
+                            <button type="button" id="tab-comments" onclick="showTab('comments')" class="sort-tab active"><span data-i18n="issue.tab.comments">Comentários</span><span id="comments-count" class="text-[11px] opacity-70"></span></button>
+                            <button type="button" id="tab-activity" onclick="showTab('activity')" class="sort-tab"><span data-i18n="issue.tab.activity">Atividade recente</span></button>
+                        </div>
+                    </div>
+                    <div class="p-4">
+                        <div id="pane-comments" class="space-y-4"></div>
+                        <div id="pane-activity" class="hidden space-y-3"></div>
+
+                        <div id="comment-cta" class="mt-4 rounded-lg border border-gray-200 dark:border-gray-800 p-3 flex flex-wrap items-center justify-between gap-3">
+                            <span class="text-sm text-gray-500" data-i18n="issue.comment.hint">Comentários são feitos diretamente no GitHub.</span>
+                            <a id="comment-link" href="#" target="_blank" rel="noopener noreferrer" class="app-btn"><i class="fa-brands fa-github"></i><span data-i18n="issue.comment.btn">Comentar no GitHub</span></a>
+                        </div>
+                    </div>
+                </section>
+            </article>
+
+            <!-- Sidebar -->
+            <aside class="space-y-4 lg:sticky lg:top-4">
+                <div class="panel px-4 py-2.5 divide-y divide-gray-200 dark:divide-gray-800">
+                    <div class="detail-row">
+                        <span data-i18n="issue.side.status">Prioridade</span>
+                        <span class="inline-flex items-center gap-1.5"><i id="priority-icon"></i>
+                            <select id="priority-select" onchange="savePriority(this.value)" class="field"></select>
+                        </span>
+                    </div>
+                    <div class="detail-row" id="status-row"><span data-i18n="issue.side.projectstatus">Status</span><span id="status-cell"></span></div>
+                    <div class="detail-row"><span data-i18n="issue.side.board">Board</span><span id="board-cell"></span></div>
+                    <div class="detail-row"><span data-i18n="issue.side.milestone">Meta</span><select id="milestone-select" onchange="saveMilestone(this.value)" class="field"></select></div>
+                    <div class="detail-row"><span data-i18n="issue.side.author">Autor</span><span id="side-author" class="inline-flex items-center gap-2"></span></div>
+                    <div class="detail-row"><span data-i18n="issue.side.date">Data</span><span id="side-date"></span></div>
+                    <div class="detail-row"><span data-i18n="issue.side.updated">Atualizada</span><span id="side-updated"></span></div>
+                    <div id="save-status" class="hidden pt-2 pb-1 text-xs text-gray-500"></div>
+                </div>
+
+                <div id="project-card" class="hidden panel px-4 py-2.5 divide-y divide-gray-200 dark:divide-gray-800"></div>
+                <div id="project-warning" class="hidden panel p-3.5 text-xs leading-relaxed">
+                    <div class="flex items-center gap-2 font-semibold mb-1"><i class="fa-solid fa-triangle-exclamation text-amber-500"></i><span data-i18n="issue.project.unavailable">Status do projeto indisponível</span></div>
+                    <p class="text-gray-500 dark:text-gray-400" data-i18n-html="issue.project.scope"></p>
+                </div>
+
+                <div class="panel p-4">
+                    <div class="text-[13px] font-semibold" data-i18n="issue.github.title">Issue no GitHub</div>
+                    <p class="mt-1 mb-3 text-xs text-gray-500" data-i18n="issue.github.text">Veja o histórico completo e interaja pela plataforma.</p>
+                    <a id="github-link" href="#" target="_blank" rel="noopener noreferrer" class="btn-primary"><i class="fa-brands fa-github"></i><span data-i18n="issue.github.btn">Abrir no GitHub</span></a>
+                </div>
+            </aside>
+        </div>
+    </main>
+
+    <script>
+        window.PAGE_I18N = {
+            pt: {
+                'nav.list': 'Lista', 'nav.board': 'Board', 'nav.project': 'Projeto', 'nav.kanban': 'Kanban (Prioridades)', 'nav.milestones': 'Metas',
+                'nav.dashboard': 'Dashboard Gestor', 'nav.analytics': 'Gráficos & Métricas', 'nav.theme.title': 'Alternar Modo Escuro',
+                'issue.loading': 'Carregando issue...', 'issue.notfound': 'Issue não encontrada.', 'issue.error': 'Não foi possível carregar a issue.',
+                'issue.back': 'Voltar ao Board', 'issue.copylink': 'Copiar link', 'issue.original': 'Título original: {title}',
+                'issue.summary.title': 'Resumo (IA)', 'issue.summary.regenerate': 'Regenerar', 'issue.summary.generate': 'Gerar resumo',
+                'issue.summary.generating': 'Gerando...', 'issue.summary.none': 'Ainda não há resumo gerado para esta issue.',
+                'issue.summary.date': 'Gerado em {date}', 'issue.summary.date.auto': 'Texto automático (sem IA) em {date}', 'issue.summary.error': 'Erro ao gerar o resumo.',
+                'issue.description': 'Descrição', 'issue.description.empty': 'Sem descrição.',
+                'issue.tab.comments': 'Comentários', 'issue.tab.activity': 'Atividade recente',
+                'issue.comments.empty': 'Nenhum comentário ainda.', 'issue.activity.empty': 'Nenhuma atividade registrada.',
+                'issue.comment.hint': 'Comentários são feitos diretamente no GitHub.', 'issue.comment.btn': 'Comentar no GitHub',
+                'issue.side.projectstatus': 'Status', 'issue.side.status': 'Prioridade', 'issue.side.board': 'Board', 'issue.side.milestone': 'Meta',
+                'issue.side.author': 'Autor', 'issue.side.date': 'Data', 'issue.side.updated': 'Atualizada',
+                'issue.side.nomilestone': 'Sem meta', 'issue.type.none': 'Sem tipo',
+                'issue.deps.title': 'Dependências', 'issue.deps.loading': 'Carregando dependências...', 'issue.deps.none': 'Nenhuma dependência registrada.',
+                'issue.deps.blockedBy': 'Bloqueada por', 'issue.deps.blocking': 'Bloqueando', 'issue.deps.parent': 'Issue pai', 'issue.deps.state.closed': 'fechada',
+                'issue.project.title': 'Projeto', 'issue.project.unavailable': 'Status do projeto indisponível',
+                'issue.field.Status': 'Status do projeto', 'issue.field.Priority': 'Prioridade (projeto)', 'issue.field.Size': 'Tamanho', 'issue.field.Start date': 'Início', 'issue.field.Target date': 'Entrega prevista',
+                'issue.project.scope': 'O token do GitHub não tem o escopo <code>read:project</code>. Rode <code>gh auth refresh -s read:project</code> (ou gere um token com esse escopo) e atualize a página.',
+                'issue.github.title': 'Issue no GitHub', 'issue.github.text': 'Veja o histórico completo e interaja pela plataforma.', 'issue.github.btn': 'Abrir no GitHub',
+                'issue.state.closed': 'Fechada', 'issue.saving': 'Salvando...', 'issue.saved': 'Salvo no GitHub.', 'issue.save.error': 'Erro ao salvar.',
+                'issue.event.created': 'abriu a issue', 'issue.event.labeled': 'adicionou a label', 'issue.event.unlabeled': 'removeu a label',
+                'issue.event.milestoned': 'definiu a meta', 'issue.event.demilestoned': 'removeu a meta', 'issue.event.closed': 'fechou a issue',
+                'issue.event.reopened': 'reabriu a issue', 'issue.event.renamed': 'renomeou a issue',
+                'priority.none': 'Sem prioridade', 'priority.p0': 'P0 - Crítica', 'priority.p1': 'P1 - Alta', 'priority.p2': 'P2 - Média', 'priority.p3': 'P3 - Baixa'
+            },
+            en: {
+                'nav.list': 'List', 'nav.board': 'Board', 'nav.project': 'Project', 'nav.kanban': 'Kanban (Priorities)', 'nav.milestones': 'Milestones',
+                'nav.dashboard': 'Manager Dashboard', 'nav.analytics': 'Charts & Metrics', 'nav.theme.title': 'Toggle Dark Mode',
+                'issue.loading': 'Loading issue...', 'issue.notfound': 'Issue not found.', 'issue.error': 'Could not load the issue.',
+                'issue.back': 'Back to Board', 'issue.copylink': 'Copy link', 'issue.original': 'Original title: {title}',
+                'issue.summary.title': 'Summary (AI)', 'issue.summary.regenerate': 'Regenerate', 'issue.summary.generate': 'Generate summary',
+                'issue.summary.generating': 'Generating...', 'issue.summary.none': 'No summary has been generated for this issue yet.',
+                'issue.summary.date': 'Generated on {date}', 'issue.summary.date.auto': 'Automatic text (no AI) on {date}', 'issue.summary.error': 'Error generating the summary.',
+                'issue.description': 'Description', 'issue.description.empty': 'No description.',
+                'issue.tab.comments': 'Comments', 'issue.tab.activity': 'Recent Activity',
+                'issue.comments.empty': 'No comments yet.', 'issue.activity.empty': 'No activity recorded.',
+                'issue.comment.hint': 'Comments are posted directly on GitHub.', 'issue.comment.btn': 'Comment on GitHub',
+                'issue.side.projectstatus': 'Status', 'issue.side.status': 'Priority', 'issue.side.board': 'Board', 'issue.side.milestone': 'Milestone',
+                'issue.side.author': 'Author', 'issue.side.date': 'Date', 'issue.side.updated': 'Updated',
+                'issue.side.nomilestone': 'No milestone', 'issue.type.none': 'No type',
+                'issue.deps.title': 'Dependencies', 'issue.deps.loading': 'Loading dependencies...', 'issue.deps.none': 'No dependencies recorded.',
+                'issue.deps.blockedBy': 'Blocked by', 'issue.deps.blocking': 'Blocking', 'issue.deps.parent': 'Parent issue', 'issue.deps.state.closed': 'closed',
+                'issue.project.title': 'Project', 'issue.project.unavailable': 'Project status unavailable',
+                'issue.field.Status': 'Project status', 'issue.field.Priority': 'Priority (project)', 'issue.field.Size': 'Size', 'issue.field.Start date': 'Start', 'issue.field.Target date': 'Target date',
+                'issue.project.scope': 'The GitHub token lacks the <code>read:project</code> scope. Run <code>gh auth refresh -s read:project</code> (or create a token with that scope) and reload.',
+                'issue.github.title': 'Issue on GitHub', 'issue.github.text': 'See the full history and interact through the platform.', 'issue.github.btn': 'Open on GitHub',
+                'issue.state.closed': 'Closed', 'issue.saving': 'Saving...', 'issue.saved': 'Saved to GitHub.', 'issue.save.error': 'Error saving.',
+                'issue.event.created': 'opened the issue', 'issue.event.labeled': 'added the label', 'issue.event.unlabeled': 'removed the label',
+                'issue.event.milestoned': 'set the milestone', 'issue.event.demilestoned': 'removed the milestone', 'issue.event.closed': 'closed the issue',
+                'issue.event.reopened': 'reopened the issue', 'issue.event.renamed': 'renamed the issue',
+                'priority.none': 'No priority', 'priority.p0': 'P0 - Critical', 'priority.p1': 'P1 - High', 'priority.p2': 'P2 - Medium', 'priority.p3': 'P3 - Low'
+            }
+        };
+    </script>
+    <script src="/js/i18n.js"></script>
+    <script src="/js/app-common.js"></script>
+    <script>
+        const esc = s => App.escapeHtml(s);
+        const number = parseInt(new URLSearchParams(location.search).get('number'), 10);
+        let issue = null, milestones = [], labelTrans = {}, activityLoaded = false, comments = null, events = null, meta = null, metaWarnings = [];
+
+        App.initTheme();
+        I18N.init();
+        document.addEventListener('i18nchange', () => { if (issue) renderAll(); });
+
+        function showMessage(key, isError) {
+            const el = document.getElementById('state');
+            el.className = `p-10 text-center text-sm ${isError ? 'text-red-500' : 'text-gray-500'}`;
+            el.textContent = I18N.t(key);
+            el.classList.remove('hidden');
+        }
+
+        async function load() {
+            if (!Number.isInteger(number) || number <= 0) return showMessage('issue.notfound', true);
+            try {
+                const [detailRes, trRes, msRes] = await Promise.all([
+                    fetch(`/api/issues/${number}/detail`), fetch('/api/labels/translations'), fetch('/api/milestones?state=all')
+                ]);
+                if (detailRes.status === 404) return showMessage('issue.notfound', true);
+                if (!detailRes.ok) throw new Error('detail');
+                issue = await detailRes.json();
+                if (trRes.ok) labelTrans = await trRes.json();
+                if (msRes.ok) milestones = await msRes.json();
+                document.getElementById('state').classList.add('hidden');
+                document.getElementById('content').classList.remove('hidden');
+                renderAll();
+                loadComments();
+                loadMeta();
+            } catch (e) {
+                console.error(e);
+                showMessage('issue.error', true);
+            }
+        }
+
+        async function loadMeta() {
+            try {
+                const res = await fetch('/api/issues-meta');
+                if (!res.ok) throw new Error('meta');
+                const data = await res.json();
+                meta = (data.meta && data.meta[number]) || { projects: [], blockedBy: [], blocking: [], parent: null };
+                metaWarnings = data.warnings || [];
+            } catch (e) { console.error(e); meta = { projects: [], blockedBy: [], blocking: [], parent: null }; }
+            renderProjectAndDeps();
+        }
+
+        function depItemHtml(i) {
+            const closed = i.state === 'CLOSED';
+            return `<a href="/issue.html?number=${i.number}" class="flex items-start gap-2 hover:underline ${closed ? 'opacity-60' : ''}">
+                <i class="${closed ? 'fa-solid fa-circle-check text-purple-500' : 'fa-regular fa-circle-dot text-green-500'} text-xs mt-1"></i>
+                <span class="min-w-0"><span class="font-mono text-xs text-gray-400">#${i.number}</span> <span class="${closed ? 'line-through' : ''}">${esc(i.title)}</span></span>
+            </a>`;
+        }
+
+        // Linhas (rótulo à esquerda, valor à direita) do cartão do Projeto, iguais às do cartão de detalhes
+        function fieldLabel(name) {
+            const key = `issue.field.${name}`;
+            const t = I18N.t(key);
+            return t === key ? name : t;
+        }
+
+        function fieldValueHtml(f) {
+            if (f.type === 'ProjectV2ItemFieldDateValue') return `<span>${esc(App.formatDate(f.value))}</span>`;
+            if (f.type === 'ProjectV2ItemFieldSingleSelectValue' && /^(status|estado|situa)/i.test(f.name)) return App.statusHtml({ text: f.value, source: 'project', project: '' });
+            if (f.type === 'ProjectV2ItemFieldSingleSelectValue') return `<span class="chip">${esc(f.value)}</span>`;
+            return `<span>${esc(f.value)}</span>`;
+        }
+
+        function projectRowsHtml(p) {
+            const fields = p.fields.filter(f => f.name !== 'Title');
+            return `<div class="detail-row"><span>${esc(I18N.t('issue.project.title'))}</span>
+                    <a href="${esc(p.url)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 hover:underline"><i class="fa-solid fa-diagram-project text-[11px] text-gray-400"></i>${esc(p.title)}</a></div>` +
+                fields.map(f => `<div class="detail-row"><span>${esc(fieldLabel(f.name))}</span>${fieldValueHtml(f)}</div>`).join('');
+        }
+
+        function renderProjectAndDeps() {
+            // Dependências
+            const body = document.getElementById('deps-body');
+            if (!meta) {
+                body.innerHTML = `<p class="text-gray-500"><i class="fa-solid fa-spinner fa-spin mr-2"></i>${esc(I18N.t('issue.deps.loading'))}</p>`;
+            } else {
+                const group = (key, items) => items.length
+                    ? `<div><div class="text-[11px] font-semibold uppercase tracking-wider text-gray-500 mb-1.5">${esc(I18N.t(key))} (${items.length})</div><div class="space-y-1.5">${items.map(depItemHtml).join('')}</div></div>` : '';
+                const html = group('issue.deps.parent', meta.parent ? [meta.parent] : []) + group('issue.deps.blockedBy', meta.blockedBy) + group('issue.deps.blocking', meta.blocking);
+                body.innerHTML = html || `<p class="text-gray-500">${esc(I18N.t('issue.deps.none'))}</p>`;
+            }
+
+            // Status + projeto (GitHub Projects) ou label status:*
+            const st = App.statusOf(meta, issue.labels, labelTrans);
+            document.getElementById('status-cell').innerHTML = st ? App.statusHtml(st) : '<span class="text-gray-500 font-normal">—</span>';
+
+            const card = document.getElementById('project-card');
+            const projects = (meta && meta.projects) || [];
+            card.classList.toggle('hidden', projects.length === 0);
+            card.innerHTML = projects.map(projectRowsHtml).join('');
+            document.getElementById('project-warning').classList.toggle('hidden', !(meta && metaWarnings.includes('project_scope')));
+        }
+
+        function typeName(raw) { const t = labelTrans[raw]; return t ? t.name : raw.replace('type:', '').toUpperCase(); }
+
+        function renderAll() {
+            const title = issue.suggestedTitle || issue.title;
+            document.title = `#${issue.number} ${title} - GitHub Organizer`;
+            document.getElementById('title').textContent = title;
+            const orig = document.getElementById('original-title');
+            if (issue.suggestedTitle && issue.suggestedTitle !== issue.title) {
+                orig.textContent = I18N.t('issue.original', { title: issue.title });
+                orig.classList.remove('hidden');
+            } else orig.classList.add('hidden');
+
+            document.getElementById('author-avatar').innerHTML = App.avatarHtml(issue.user, 32);
+            document.getElementById('author-name').textContent = issue.user.login;
+            document.getElementById('author-date').textContent = App.formatDate(issue.created_at);
+
+            // todas as labels (tags) da issue
+            const closed = issue.state === 'closed'
+                ? `<span class="chip" style="border-color:#a855f7;color:#a855f7"><i class="fa-solid fa-circle-check text-[10px]"></i>${esc(I18N.t('issue.state.closed'))}</span>` : '';
+            document.getElementById('labels').innerHTML = closed + issue.labels.map(l => App.labelChipHtml(l, labelTrans)).join('');
+
+            renderSummary();
+            document.getElementById('description').innerHTML = issue.body
+                ? App.renderMarkdown(issue.body)
+                : `<p class="text-gray-500">${esc(I18N.t('issue.description.empty'))}</p>`;
+
+            // sidebar
+            const prio = App.PRIORITIES[App.priorityOf(issue.labels)];
+            const pSel = document.getElementById('priority-select');
+            pSel.innerHTML = Object.values(App.PRIORITIES).map(p => `<option value="${p.key}">${esc(I18N.t(p.i18n))}</option>`).join('');
+            pSel.value = prio.key;
+            document.getElementById('priority-icon').className = `${prio.icon} ${prio.color}`;
+
+            const type = App.typeOf(issue.labels);
+            document.getElementById('board-cell').innerHTML = type
+                ? `<span class="chip"><i class="fa-solid fa-layer-group text-[10px]"></i>${esc(typeName(type.raw))}</span>`
+                : `<span class="text-gray-500 font-normal">${esc(I18N.t('issue.type.none'))}</span>`;
+
+            const mSel = document.getElementById('milestone-select');
+            const list = milestones.filter(m => m.state === 'open' || (issue.milestone && m.number === issue.milestone.number));
+            mSel.innerHTML = `<option value="null">${esc(I18N.t('issue.side.nomilestone'))}</option>` +
+                list.map(m => `<option value="${m.number}">${esc(m.title)}</option>`).join('');
+            mSel.value = issue.milestone ? String(issue.milestone.number) : 'null';
+
+            document.getElementById('side-author').innerHTML = `${App.avatarHtml(issue.user, 20)}<span>${esc(issue.user.login)}</span>`;
+            document.getElementById('side-date').textContent = App.formatDate(issue.created_at);
+            document.getElementById('side-updated').textContent = App.timeAgo(issue.updated_at);
+            document.getElementById('github-link').href = issue.html_url;
+            document.getElementById('comment-link').href = `${issue.html_url}#issuecomment-new`;
+            document.getElementById('comments-count').textContent = issue.comments ? `(${issue.comments})` : '';
+
+            if (comments) renderComments();
+            if (events) renderActivity();
+            renderProjectAndDeps();
+        }
+
+        function renderSummary() {
+            const s = issue.summary;
+            document.getElementById('summary-text').textContent = s ? s.text : I18N.t('issue.summary.none');
+            document.getElementById('summary-text').classList.toggle('text-gray-500', !s);
+            const auto = s && (s.provider === 'heuristic' || s.provider === 'disabled');
+            document.getElementById('summary-date').textContent = s && s.updatedAt
+                ? I18N.t(auto ? 'issue.summary.date.auto' : 'issue.summary.date', { date: App.formatDate(s.updatedAt, true) }) : '';
+            document.getElementById('summary-btn-label').textContent = I18N.t(s ? 'issue.summary.regenerate' : 'issue.summary.generate');
+        }
+
+        async function regenerateSummary() {
+            const btn = document.getElementById('summary-btn'), icon = document.getElementById('summary-icon');
+            btn.disabled = true;
+            icon.className = 'fa-solid fa-spinner fa-spin text-[11px]';
+            document.getElementById('summary-btn-label').textContent = I18N.t('issue.summary.generating');
+            try {
+                const res = await fetch(`/api/issues/${number}/explain?force=true`);
+                if (!res.ok) throw new Error('explain');
+                const data = await res.json();
+                issue.summary = { text: data.summary, updatedAt: data.updatedAt, provider: data.provider };
+            } catch (e) {
+                console.error(e);
+                document.getElementById('summary-date').textContent = I18N.t('issue.summary.error');
+                document.getElementById('summary-btn-label').textContent = I18N.t('issue.summary.regenerate');
+                btn.disabled = false; icon.className = 'fa-solid fa-rotate text-[11px]';
+                return;
+            }
+            btn.disabled = false; icon.className = 'fa-solid fa-rotate text-[11px]';
+            renderSummary();
+        }
+
+        // ---------- Comentários / Atividade ----------
+        function showTab(name) {
+            const isComments = name === 'comments';
+            document.getElementById('pane-comments').classList.toggle('hidden', !isComments);
+            document.getElementById('pane-activity').classList.toggle('hidden', isComments);
+            document.getElementById('tab-comments').classList.toggle('active', isComments);
+            document.getElementById('tab-activity').classList.toggle('active', !isComments);
+            if (!isComments && !activityLoaded) { activityLoaded = true; loadEvents(); }
+        }
+
+        async function loadComments() {
+            if (!issue.comments) { comments = []; return renderComments(); }
+            try {
+                const res = await fetch(`/api/issues/${number}/comments`);
+                comments = res.ok ? await res.json() : [];
+            } catch (e) { comments = []; }
+            renderComments();
+        }
+
+        function renderComments() {
+            const el = document.getElementById('pane-comments');
+            el.innerHTML = comments.length ? comments.map(c => `
+                <div class="flex gap-3">
+                    ${App.avatarHtml(c.user, 32)}
+                    <div class="min-w-0 flex-1">
+                        <div class="flex items-baseline gap-2 text-xs"><span class="text-sm font-semibold">${esc(c.user.login)}</span><span class="text-gray-500">${esc(App.timeAgo(c.created_at))}</span></div>
+                        <div class="prose-lite mt-1">${App.renderMarkdown(c.body)}</div>
+                    </div>
+                </div>`).join('')
+                : `<p class="text-sm text-gray-500">${esc(I18N.t('issue.comments.empty'))}</p>`;
+        }
+
+        async function loadEvents() {
+            try {
+                const res = await fetch(`/api/issues/${number}/events`);
+                events = res.ok ? await res.json() : [];
+            } catch (e) { events = []; }
+            renderActivity();
+        }
+
+        const KNOWN_EVENTS = ['labeled', 'unlabeled', 'milestoned', 'demilestoned', 'closed', 'reopened', 'renamed'];
+
+        function eventText(e) {
+            let text = I18N.t(`issue.event.${e.event}`);
+            if (e.label) text += ` <span class="chip"><span class="w-2 h-2 rounded-full" style="background:#${esc(e.label.color)}"></span>${esc(e.label.name)}</span>`;
+            if (e.milestone) text += ` <strong>${esc(e.milestone.title)}</strong>`;
+            return text;
+        }
+
+        function renderActivity() {
+            const created = { actor: issue.user, created_at: issue.created_at, html: I18N.t('issue.event.created') };
+            const rows = [created, ...(events || []).filter(e => KNOWN_EVENTS.includes(e.event)).map(e => ({ actor: e.actor, created_at: e.created_at, html: eventText(e) }))]
+                .sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+            document.getElementById('pane-activity').innerHTML = rows.map(r => `
+                <div class="flex items-center gap-2.5 text-sm">
+                    ${App.avatarHtml(r.actor, 22)}
+                    <span class="font-semibold">${esc(r.actor.login)}</span>
+                    <span class="text-gray-500 flex flex-wrap items-center gap-1">${r.html}</span>
+                    <span class="ml-auto text-xs text-gray-500 whitespace-nowrap">${esc(App.timeAgo(r.created_at))}</span>
+                </div>`).join('');
+        }
+
+        // ---------- Edição (prioridade / meta) ----------
+        function setSaveStatus(key, isError) {
+            const el = document.getElementById('save-status');
+            el.className = `pt-2 pb-1 text-xs ${isError ? 'text-red-500' : 'text-gray-500'}`;
+            el.textContent = I18N.t(key);
+            if (key === 'issue.saved') setTimeout(() => el.classList.add('hidden'), 2500);
+        }
+
+        async function savePriority(key) {
+            setSaveStatus('issue.saving');
+            const prio = App.PRIORITIES[key];
+            try {
+                const res = await fetch(`/api/issues/${number}/priority`, {
+                    method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ newPriority: prio.label || 'none' })
+                });
+                if (!res.ok) throw new Error('priority');
+                issue.labels = issue.labels.filter(l => !l.name.startsWith('priority:'));
+                if (prio.label) issue.labels.push({ name: prio.label, color: 'e2e8f0' });
+                document.getElementById('priority-icon').className = `${prio.icon} ${prio.color}`;
+                setSaveStatus('issue.saved');
+            } catch (e) {
+                setSaveStatus('issue.save.error', true);
+                document.getElementById('priority-select').value = App.priorityOf(issue.labels);
+            }
+        }
+
+        async function saveMilestone(value) {
+            setSaveStatus('issue.saving');
+            try {
+                const res = await fetch(`/api/issues/${number}/milestone`, {
+                    method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ milestone: value === 'null' ? null : parseInt(value, 10) })
+                });
+                if (!res.ok) throw new Error('milestone');
+                const m = milestones.find(x => String(x.number) === value);
+                issue.milestone = m ? { id: m.id, number: m.number, title: m.title } : null;
+                setSaveStatus('issue.saved');
+            } catch (e) {
+                setSaveStatus('issue.save.error', true);
+                document.getElementById('milestone-select').value = issue.milestone ? String(issue.milestone.number) : 'null';
+            }
+        }
+
+        load();
+    </script>
+</body>
+</html>
