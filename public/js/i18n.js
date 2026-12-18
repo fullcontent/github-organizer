@@ -33,8 +33,28 @@
                 init.headers = headers;
             }
         }
-        return originalFetch.call(this, input, init);
+        var p = originalFetch.call(this, input, init);
+        // Sem token do GitHub no navegador (ou token removido), o servidor responde 401: reabre o assistente de configuração
+        if (url && url.indexOf('/api/') !== -1) {
+            p.then(function (res) {
+                if (res && res.status === 401) {
+                    res.clone().json().then(function (j) {
+                        if (j && j.code === 'token_required' && window.SetupGate) window.SetupGate.open();
+                    }).catch(function () {});
+                }
+            }).catch(function () {});
+        }
+        return p;
     };
+})();
+
+// Assistente de configuração (bloqueia a tela até GitHub e IA serem configurados e testados)
+(function () {
+    if (document.querySelector('script[data-setup-gate]')) return;
+    var s = document.createElement('script');
+    s.src = '/js/setup-gate.js';
+    s.setAttribute('data-setup-gate', '1');
+    document.head.appendChild(s);
 })();
 
 /**

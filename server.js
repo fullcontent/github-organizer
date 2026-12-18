@@ -78,6 +78,9 @@ const DEFAULT_EXPLAIN_PROMPT = `Você é um analista técnico sênior e desenvol
 1. Do que se trata esta issue (contexto da demanda);
 2. Qual o problema a ser resolvido ou a funcionalidade proposta;
 3. Qual o resultado ou impacto esperado para os usuários ou sistema.
+4. O usuário é o gestor da empresa que usa o sistema, então evite jargões técnicos.
+5. A linguagem pode ser simples e direta, como se fosse uma conversa de bar.
+6. Utilizar "demanda" ao invés de "issue".
 
 Issue #{number}: {title}
 Tipo/Labels: {labels}
@@ -1394,9 +1397,12 @@ app.post('/api/github/test', async (req, res) => {
             });
         }
         const latencyMs = Date.now() - t0;
+        // Escopos do token clássico (fine-grained não informa); usado pelo assistente para avisar sobre o status do projeto
+        const scopesHeader = userRes.headers && userRes.headers['x-oauth-scopes'];
 
         res.json({
             success: true,
+            scopes: typeof scopesHeader === 'string' ? scopesHeader.split(',').map(x => x.trim()).filter(Boolean) : null,
             user: userRes.data.login,
             repository: repoRes ? repoRes.data.full_name : targetRepo,
             permissions: repoRes ? (repoRes.data.permissions || {}) : {},

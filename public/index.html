@@ -1367,35 +1367,36 @@
             }
         }
 
-        const DEFAULT_EXPLAIN_PROMPT = `Você é um analista técnico de engenharia de software sênior.
-Analise os dados abaixo da Issue #{number} do GitHub e forneça EXATAMENTE UM PARÁGRAFO conciso, direto e informativo (máximo 4 a 5 linhas).
-Explique o objetivo central da demanda, o que deve ser feito e o impacto esperado para o usuário ou sistema. Não crie listas e não adicione saudações.
+        const DEFAULT_EXPLAIN_PROMPT = `Você é um analista técnico sênior e desenvolvedor. Analise a seguinte issue do GitHub e forneça EXATAMENTE UM PARÁGRAFO conciso, claro e objetivo (em português brasileiro), explicando:
+1. Do que se trata esta issue (contexto da demanda);
+2. Qual o problema a ser resolvido ou a funcionalidade proposta;
+3. Qual o resultado ou impacto esperado para os usuários ou sistema.
+4. O usuário é o gestor da empresa que usa o sistema, então evite jargões técnicos.
+5. A linguagem pode ser simples e direta, como se fosse uma conversa de bar.
+6. Utilizar "demanda" ao invés de "issue".
 
-Dados da Issue:
-Número: #{number}
-Título: {title}
-Labels: {labels}
-Descrição / Contexto:
-{body}`;
+Issue #{number}: {title}
+Tipo/Labels: {labels}
+Descrição da Issue:
+{body}
 
-        const DEFAULT_HOURS_PROMPT = `Você é um gerente técnico de engenharia de software e estimador sênior de projetos.
-Analise a atividade mensal do repositório contendo {issuesCount} issues movimentadas e {commitsCount} commits realizados no mês.
-Com base no escopo técnico das issues e nas mensagens de commits descritas abaixo, faça uma estimativa realista do total de horas de trabalho dedicadas pela equipe no mês.
+Responda APENAS com um parágrafo de 3 a 5 frases, sem saudações e sem introduções.`;
 
-Retorne SOMENTE um JSON válido no formato exato:
+        const DEFAULT_HOURS_PROMPT = `Você é um especialista em métricas de engenharia de software e estimativa de esforço de equipes. Avalie as atividades de desenvolvimento do repositório no último mês e faça uma estimativa das HORAS DE TRABALHO totais da equipe:
+- Total de issues no mês: {issuesCount} (Features/Melhorias: {featuresCount}, Bugs/Correções: {bugsCount})
+- Exemplos de demandas e escopo:
+{sampleIssues}
+- Volume de commits: {commitsCount} commits
+- Volume estimado de arquivos alterados: ~{totalFilesChanged} arquivos (+{totalAdditions} / -{totalDeletions} linhas de código)
+
+Avalie a complexidade do texto nas issues e o volume de arquivos/código entregue nos commits e faça a média de horas de trabalho no mês.
+Responda APENAS em formato JSON estrito:
 {
-  "totalHours": 120,
-  "confidence": "alta",
-  "methodology": "Análise por complexidade de escopo de issues e volume de commits",
-  "summary": "Breve justificativa técnica da estimativa em 2 linhas"
-}
-
-Dados do mês:
-Issues ({issuesCount}):
-{issuesList}
-
-Commits ({commitsCount}):
-{commitsList}`;
+  "estimatedHours": <numero_inteiro>,
+  "issuesComponentHours": <numero_inteiro>,
+  "commitsComponentHours": <numero_inteiro>,
+  "analysis": "<paragrafo conciso explicando a média calculada>"
+}`;
 
         function restoreDefaultPrompts() {
             document.getElementById('ai-prompt-explain').value = DEFAULT_EXPLAIN_PROMPT;

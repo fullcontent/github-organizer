@@ -48,6 +48,10 @@ It works with **any GitHub repository** you have access to — just point it at 
 
 6. **🌐 PT/EN language switcher** on every page (persisted per browser), plus full **dark mode** support.
 
+7. **💡 Board (`/board.html`)** — a "feature requests"-style list with AI summaries, every label, the GitHub Projects status, dependencies (blocked by / blocking) and sort tabs *New*, *Older than 3 months* and *Top* (P0/P1 or bugs). Includes a button to **update all AI summaries** and shows the last generation date.
+8. **📄 Issue page (`/issue.html?number=N`)** — post-style page with the AI summary, description, dependencies, comments, recent activity, project card and inline priority/milestone editing.
+9. **🗂️ Project (`/status.html`)** — a simple roadmap of your GitHub Project: **Next up (Ready) → In progress → In review**.
+
 ---
 
 ## 🚀 Getting Started
@@ -71,6 +75,8 @@ GITHUB_REPO=owner/repo
 GITHUB_TOKEN=ghp_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
 ```
 
+> 💡 You can skip the `.env` entirely: on the first visit the **setup wizard** asks for the GitHub token and AI provider and tests them (see [First-run setup wizard](#-first-run-setup-wizard-how-it-works-now)).
+
 ### 3. Run it
 ```bash
 npm start
@@ -86,6 +92,32 @@ Open in your browser:
 - **Manager Dashboard:** [http://localhost:3000/dashboard.html](http://localhost:3000/dashboard.html)
 - **Charts & Analytics:** [http://localhost:3000/analytics.html](http://localhost:3000/analytics.html)
 - **Milestones:** [http://localhost:3000/milestones.html](http://localhost:3000/milestones.html)
+
+---
+
+## 🧭 First-run setup wizard (how it works now)
+
+The first time you open the app in a browser, a **setup window** appears and **blocks the whole screen** until you finish and test the configuration. It cannot be closed, dismissed with `Esc`, or skipped:
+
+1. **Step 1 — GitHub.** Paste your GitHub token and the repository (`owner/name`), then click **Test connection**. The step only unlocks after the test succeeds (it shows who you are connected as and warns if the token lacks the `project` scope).
+2. **Step 2 — AI.** Pick a provider (Google Gemini, OpenAI/compatible, or Ollama), enter the key/URL and model, then click **Test connection**. **Finish** only unlocks after the AI answers successfully. If you don't want AI, choose **Continue without AI** — the app then uses simple automatic summaries.
+
+Details:
+- **Prompts are automatic.** The wizard does not ask for prompts. The built-in default prompts (issue summary written for non-technical managers, monthly hours estimate) are used automatically. You can still customize them later in **AI Settings**.
+- **Where it is saved.** Token, repository and AI settings are stored **only in your browser** (`localStorage`) and sent with each request. Nothing is stored in the server's environment or shared with other visitors. Clearing the site data (or using another browser/computer) shows the wizard again.
+- **Automatic re-open.** If the API ever answers *"GitHub token required"* (HTTP 401), the wizard opens again.
+- **Re-configure anytime** from the **AI Settings** button (List and Kanban pages).
+
+### Public deployment (e.g. Vercel)
+
+You can publish the app and let anyone use it from the browser. For that to be safe, when running on Vercel (`VERCEL` env var present) the server behaves in **public mode**:
+- **No server-side secrets are used.** `GITHUB_TOKEN*` and LLM keys (`GEMINI_API_KEY`, `OPENAI_*`, `OLLAMA_*`) from the environment are ignored. **Do not set them** in the Vercel project — every visitor brings their own credentials through the wizard.
+- **Every `/api` route requires the visitor's own GitHub token** (otherwise `401`). Only the pages (static HTML) are public, and they contain no data.
+- **Data is isolated per visitor.** Config, summaries, suggested titles, dashboard data and in-memory caches are scoped by a hash of the visitor's token, so one person never sees another's data.
+- A visitor can only see the repositories their own token has access to.
+
+In Vercel you may keep `GITHUB_REPO` (just a default repository name, not a secret).
+
 
 ---
 
@@ -130,13 +162,11 @@ OPENAI_MODEL=gpt-4o-mini
 
 ## 🔑 GitHub Configuration
 
-The app resolves a GitHub token automatically, in priority order:
-1. `GITHUB_TOKEN` in `.env`
-2. `GITHUB_TOKEN_CLASSIC` in `.env`
-3. `GITHUB_TOKEN_FINE` in `.env`
-4. **Local GitHub CLI:** if you're logged in via `gh auth login`, the token is used automatically — no setup needed.
+**In the browser (recommended, and the only mode on public deployments):** use the setup wizard above. Create a token at [github.com/settings/tokens](https://github.com/settings/tokens/new?scopes=repo,project&description=GitHub%20Organizer) with:
+- `repo` — read/update issues, labels and milestones;
+- `project` — read the **GitHub Projects (v2) status** (Ready, In progress, In review…). Without it everything works except the project status.
 
-You can also paste/rotate a token directly from the Web UI (AI Settings → GitHub Token), which is stored locally and never committed to git.
+**Running locally (optional fallback):** when the server is *not* on Vercel, it can also resolve a token on its own, in this priority order: client header (browser) → `data/github_config.json` → `GITHUB_TOKEN` / `GITHUB_TOKEN_CLASSIC` / `GITHUB_TOKEN_FINE` in `.env` → local GitHub CLI (`gh auth login`).
 
 ```env
 GITHUB_REPO=owner/repo
@@ -160,8 +190,9 @@ When you trigger a sync from the **Manager Dashboard**:
 
 ## 🔒 Security & privacy notes
 
-- All local runtime state (`data/*.json`) is generated by the app and **gitignored** by default — nothing from your repository, issues, or AI keys is committed.
-- Your GitHub token and AI keys are stored only in local, untracked files (`data/github_config.json`, `data/ai_config.json`) or environment variables — never hardcode real credentials in files you intend to commit or share.
+- **Local mode:** runtime state (`data/*.json`) is generated by the app and **gitignored** — nothing from your repository, issues or AI keys is committed. Never hardcode real credentials in files you intend to commit.
+- **Public mode (Vercel):** credentials live only in each visitor's browser; the server keeps no shared secrets and isolates per-visitor data (see *Public deployment*). Because the browser holds the token and AI key, use tokens with the minimum scopes (ideally fine-grained, limited to one repository) and rotate them if you suspect exposure.
+- The app has no user accounts: access control is "whoever has a valid GitHub token for the repository". If you need to restrict who can open the site at all, enable Vercel's Deployment Protection.
 
 ## 🤝 Contributing
 
